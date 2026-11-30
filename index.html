@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Swalekh — Apne swar mein likho</title>
+  <meta name="description" content="Swalekh: a voice scribe that lets students who cannot write take their exam by speaking.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-phase="welcome">
+
+  <!-- ===== Top bar: who, where, how much time ===== -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">स्व</span>
+      <div class="brand-text">
+        <span class="brand-name">Swalekh</span>
+        <span class="brand-tag">Apne swar mein likho</span>
+      </div>
+    </div>
+
+    <div class="where">
+      <span id="paperTitle" class="paper-title"></span>
+      <span id="student" class="student"></span>
+      <ol id="progressDots" class="dots" aria-label="Questions"></ol>
+    </div>
+
+    <div class="clock" aria-label="Time left">
+      <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+        <circle class="ring-track" cx="60" cy="60" r="52"></circle>
+        <circle id="ringFill" class="ring-fill" cx="60" cy="60" r="52"></circle>
+      </svg>
+      <div class="clock-text">
+        <span id="timer" class="timer" role="timer">--:--</span>
+        <span class="clock-label">time left</span>
+      </div>
+    </div>
+  </header>
+
+  <div id="banners">
+    <div id="previewBanner" class="banner" hidden>
+      <strong>Preview mode:</strong> this preview window cannot use the microphone. Use "Test without a microphone" at the bottom,
+      or open Swalekh in Google Chrome from its GitHub Pages link or with <code>docker compose up</code> to speak.
+    </div>
+    <div id="browserWarning" class="banner" hidden>
+      This browser cannot recognise speech. Please use <strong>Google Chrome</strong> on a laptop.
+    </div>
+    <div id="micWarning" class="banner" hidden>
+      <strong>Microphone blocked.</strong> Click the icon at the left of the address bar, allow the microphone, then reload the page.
+    </div>
+    <div id="netWarning" class="banner" hidden>
+      <strong>Speech service unreachable.</strong> This prototype uses Chrome's speech recognition, which needs an internet connection.
+    </div>
+  </div>
+
+  <!-- ===== Welcome ===== -->
+  <section class="stage phase-welcome" aria-labelledby="welcomeTitle">
+    <div class="hero">
+      <div class="hero-copy">
+        <p class="kicker">Voice scribe for board exams</p>
+        <h1 id="welcomeTitle">A scribe that writes only what you say.</h1>
+        <p class="lead">Swalekh reads every question aloud. The student answers by speaking, in Hindi, English or both.
+          It writes her words exactly, reads them back, lets her edit by voice, and keeps the audio for the invigilator.</p>
+        <div class="actions">
+          <button id="startBtn" class="btn primary big">Start exam <span class="key-hint">Enter</span></button>
+          <button id="newExamBtn" class="btn ghost">Start a new exam</button>
+        </div>
+        <p class="fine">Best in Google Chrome with a headset microphone. Answers stay on this computer.</p>
+      </div>
+      <ul class="hero-card" aria-label="How it works">
+        <li><span class="hk">Space</span><div><strong>Hold and speak</strong><span>Release when you finish. A rising tone means listening, a falling tone means done.</span></div></li>
+        <li><span class="hk wide">Just ask</span><div><strong>Talk like you would to a scribe</strong><span>“Mera uttar sunao” · “chauthe prashn par chalo” · “kitna time bacha hai?”</span></div></li>
+        <li><span class="hk">S</span><div><strong>Where am I?</strong><span>Question, lines written, time left and what is still empty.</span></div></li>
+        <li><span class="hk">U</span><div><strong>Undo</strong><span>“Undo” takes back the last change. Say it again to go further.</span></div></li>
+        <li><span class="hk">H</span><div><strong>All commands</strong><span>A one-minute practice is offered before the exam begins.</span></div></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ===== Setup ===== -->
+  <section class="stage phase-setup" aria-labelledby="setupTitle">
+    <div class="setup">
+      <ol class="stepper" aria-label="Setup steps">
+        <li data-step="setup-lang">Language</li>
+        <li data-step="setup-name">Name</li>
+        <li data-step="setup-roll">Roll number</li>
+        <li data-step="setup-confirm">Confirm</li>
+        <li data-step="setup-practice">Practice</li>
+      </ol>
+
+      <div class="setup-card">
+        <div class="step step-lang">
+          <h2 id="setupTitle">Which language will you write in?</h2>
+          <p class="say">Hold <kbd>Space</kbd> and say <em>“Hindi”</em>, <em>“English”</em> or <em>“Dono”</em>.</p>
+          <div class="choices">
+            <button class="choice" data-lang-choice="hi"><span class="choice-big">हिंदी</span><span>Hindi</span></button>
+            <button class="choice" data-lang-choice="en"><span class="choice-big">Aa</span><span>English</span></button>
+            <button class="choice" data-lang-choice="mixed"><span class="choice-big">दोनों</span><span>Both, mixed</span></button>
+          </div>
+        </div>
+
+        <div class="step step-name">
+          <h2>What is your name?</h2>
+          <p class="say">Hold <kbd>Space</kbd> and say your name, for example <em>“Riya Sharma”</em>.</p>
+          <form id="nameForm" class="typed">
+            <label for="nameInput">Or the invigilator can type it</label>
+            <div class="typed-row"><input id="nameInput" autocomplete="off"><button class="btn ghost" type="submit">Next</button></div>
+          </form>
+        </div>
+
+        <div class="step step-roll">
+          <h2>What is your roll number?</h2>
+          <p class="say">Hold <kbd>Space</kbd> and say it digit by digit, for example <em>“chaar paanch do ek”</em> or <em>“4 5 2 1”</em>.</p>
+          <form id="rollForm" class="typed">
+            <label for="rollInput">Or the invigilator can type it</label>
+            <div class="typed-row"><input id="rollInput" inputmode="numeric" autocomplete="off"><button class="btn ghost" type="submit">Next</button></div>
+          </form>
+        </div>
+
+        <div class="step step-confirm">
+          <h2>Is this correct?</h2>
+          <p id="confirmText" class="confirm-text"></p>
+          <p class="say">Hold <kbd>Space</kbd> and say <em>“Haan”</em> if it is right, or <em>“Nahi”</em> to change it.</p>
+          <div class="actions">
+            <button id="confirmYes" class="btn primary">Haan, correct</button>
+            <button id="confirmNo" class="btn ghost">Nahi, change</button>
+          </div>
+        </div>
+
+        <div class="step step-practice">
+          <h2>Try Swalekh once before the exam?</h2>
+          <p class="say">A one-minute practice: speak a sentence, hear it back, undo it, and ask where you are. The exam clock does not run.</p>
+          <p class="say">Hold <kbd>Space</kbd> and say <em>“Haan”</em> to practise, or <em>“Nahi”</em> to start the exam now.</p>
+          <div class="actions">
+            <button id="practiceYes" class="btn primary">Haan, practise</button>
+            <button id="practiceNo" class="btn ghost">Nahi, start exam</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Exam ===== -->
+  <main id="main" class="stage phase-exam">
+    <div class="exam">
+      <nav class="rail" aria-label="Questions">
+        <p class="rail-title">Questions</p>
+        <ol id="questionList" class="q-list"></ol>
+        <button id="submitBtn" class="btn ghost full">Submit exam…</button>
+      </nav>
+
+      <section class="desk">
+        <div id="practiceBanner" class="practice" hidden>
+          <div class="practice-head">
+            <span class="practice-tag">Practice · clock not running</span>
+            <button id="skipPracticeBtn" class="btn ghost small">Skip practice</button>
+          </div>
+          <ol id="practiceSteps" class="practice-steps">
+            <li>Hold <kbd>Space</kbd> and say any sentence</li>
+            <li>Say <em>“mera uttar padh ke sunao”</em> to hear it</li>
+            <li>Say <em>“undo”</em> to remove it</li>
+            <li>Ask <em>“main kahan hoon?”</em></li>
+          </ol>
+        </div>
+        <article class="question">
+          <p id="qLabel" class="q-label"></p>
+          <p id="qText" class="q-text"></p>
+        </article>
+
+        <article class="booklet" aria-label="Answer booklet">
+          <header class="booklet-head">
+            <span>Answer</span>
+            <span id="lineCount" class="line-count"></span>
+            <span id="pausedBadge" class="badge" hidden>Writing paused</span>
+          </header>
+          <div id="answer" class="answer" tabindex="0" aria-label="Your answer"></div>
+        </article>
+      </section>
+    </div>
+  </main>
+
+  <!-- ===== Answer sheet ===== -->
+  <section class="stage phase-submitted" aria-labelledby="sheetTitle">
+    <div class="sheet">
+      <div class="sheet-head">
+        <div>
+          <p class="kicker">Submitted</p>
+          <h2 id="sheetTitle">Answer sheet</h2>
+        </div>
+        <button id="printBtn" class="btn primary no-print">Print answer sheet</button>
+      </div>
+      <dl class="sheet-meta">
+        <div><dt>Name</dt><dd id="sheetName"></dd></div>
+        <div><dt>Roll number</dt><dd id="sheetRoll"></dd></div>
+        <div><dt>Paper</dt><dd id="sheetPaper"></dd></div>
+        <div><dt>Submitted</dt><dd id="sheetDate"></dd></div>
+      </dl>
+      <div id="sheetAnswers"></div>
+      <p class="sheet-foot">Written by Swalekh, word for word from the candidate's voice. The audio of every answer is kept for the invigilator.</p>
+    </div>
+  </section>
+
+  <!-- ===== Resume after a reload or power cut ===== -->
+  <div id="resume" class="resume" hidden>
+    <div class="resume-card" role="dialog" aria-labelledby="resumeTitle">
+      <p class="kicker">Exam in progress</p>
+      <h2 id="resumeTitle">Your answers are safe.</h2>
+      <p id="resumeText" class="say"></p>
+      <button id="resumeBtn" class="btn primary big">Resume <span class="key-hint">Enter</span></button>
+    </div>
+  </div>
+
+  <!-- ===== Commands guide ===== -->
+  <div id="helpDialog" class="dialog" hidden>
+    <div class="dialog-card wide" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+      <div class="dialog-head">
+        <div>
+          <p class="kicker">Hold Space, speak, release · just ask, no need to say “Swalekh”</p>
+          <h2 id="helpTitle">Everything you can say</h2>
+        </div>
+        <button class="btn ghost small" data-close>Close <span class="key-hint dark">Esc</span></button>
+      </div>
+      <div class="help-grid">
+        <section>
+          <h3>Writing</h3>
+          <dl>
+            <div><dt>Just speak</dt><dd>Words are written exactly as you say them</dd></div>
+            <div><dt>“full stop” · “comma” · “poorn viraam”</dt><dd>Punctuation</dd></div>
+            <div><dt>“naya paragraph”</dt><dd>New paragraph</dd></div>
+            <div><dt>ruko / shuru karo</dt><dd>Pause / resume writing</dd></div>
+          </dl>
+        </section>
+        <section>
+          <h3>Hearing</h3>
+          <dl>
+            <div><dt>padh ke sunao <kbd>R</kbd></dt><dd>Read this answer, line by line</dd></div>
+            <div><dt>prashn dobara padho <kbd>Q</kbd></dt><dd>Read the question again</dd></div>
+            <div><dt>prashn 2 ka uttar sunao</dt><dd>Hear another answer without moving</dd></div>
+            <div><dt>phir se bolo <kbd>L</kbd></dt><dd>Repeat what Swalekh just said</dd></div>
+          </dl>
+        </section>
+        <section>
+          <h3>Fixing</h3>
+          <dl>
+            <div><dt>undo <kbd>U</kbd></dt><dd>Take back the last change (say again to go further)</dd></div>
+            <div><dt>aakhri vaakya hatao</dt><dd>Delete the last sentence</dd></div>
+            <div><dt>poora uttar mitao · undo all the answer · start again</dt><dd>Cross out the whole answer and begin again (undo brings it back)</dd></div>
+            <div><dt>oxygen ke baad wali line hatao · remove the line after oxygen</dt><dd>Delete what comes after a word you heard (also “se pehle” / “before”)</dd></div>
+            <div><dt>“…” hatao · remove the word …</dt><dd>Delete a word or phrase</dd></div>
+            <div><dt>photo synthesis ki jagah photosynthesis likho</dt><dd>Replace words (also “replace X with Y”)</dd></div>
+            <div><dt>doosri line badlo: …</dt><dd>Replace line 2 with new words</dd></div>
+          </dl>
+        </section>
+        <section>
+          <h3>Moving</h3>
+          <dl>
+            <div><dt>agla prashn <kbd>N</kbd></dt><dd>Next question</dd></div>
+            <div><dt>pichla prashn <kbd>P</kbd></dt><dd>Previous question</dd></div>
+            <div><dt>chauthe prashn par chalo · prashn 3 · aakhri prashn</dt><dd>Go to a question, or the last one</dd></div>
+            <div><dt>isko baad mein karte hain · skip</dt><dd>Leave this one for later; Swalekh reminds you at the end</dd></div>
+          </dl>
+        </section>
+        <section>
+          <h3>Where am I</h3>
+          <dl>
+            <div><dt>main kahan hoon? <kbd>S</kbd></dt><dd>Question, lines written, time left, empty questions</dd></div>
+            <div><dt>kitna samay bacha hai <kbd>T</kbd></dt><dd>Time left</dd></div>
+            <div><dt>kaun se prashn baaki hain</dt><dd>Questions still empty</dd></div>
+          </dl>
+        </section>
+        <section>
+          <h3>Finishing</h3>
+          <dl>
+            <div><dt>review <kbd>V</kbd></dt><dd>Hear every question and answer before submitting</dd></div>
+            <div><dt>submit</dt><dd>Then say “Haan, submit karo” to hand in</dd></div>
+          </dl>
+        </section>
+        <section>
+          <h3>Voice</h3>
+          <dl>
+            <div><dt>settings · awaaz ki settings <kbd>O</kbd></dt><dd>Swalekh speaks the voice options and you answer: dheere, tez, doosri awaaz, bas</dd></div>
+            <div><dt>dheere bolo / tez bolo <kbd>[</kbd> <kbd>]</kbd></dt><dd>Slower / faster</dd></div>
+            <div><dt>awaaz badlo</dt><dd>Try another voice</dd></div>
+            <div><dt>har line sunao · thoda sunao · mat sunao</dt><dd>After writing, hear the whole line, the last few words, or nothing</dd></div>
+          </dl>
+        </section>
+        <section>
+          <h3>Keys</h3>
+          <dl>
+            <div><dt><kbd>Space</kbd> hold</dt><dd>Speak (rising tone = listening, falling = done)</dd></div>
+            <div><dt><kbd>H</kbd> · <kbd>O</kbd></dt><dd>Hear this help · hear the voice settings (both also open on screen for a helper)</dd></div>
+            <div><dt>Hold <kbd>C</kbd></dt><dd>Speak a command without saying “Swalekh”. Nothing said with C held is ever written</dd></div>
+            <div><dt>Speak naturally</dt><dd>No need to say “Swalekh” first. Short requests like “chauthe prashn par chalo” or “kitna time bacha hai” are understood; answers are written</dd></div>
+            <div><dt><kbd>Esc</kbd></dt><dd>Stop Swalekh speaking</dd></div>
+          </dl>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Voice settings ===== -->
+  <div id="settingsDialog" class="dialog" hidden>
+    <div class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="dialog-head">
+        <div>
+          <p class="kicker">Each can also be changed by voice</p>
+          <h2 id="settingsTitle">Voice settings</h2>
+        </div>
+        <button class="btn ghost small" data-close>Close <span class="key-hint dark">Esc</span></button>
+      </div>
+      <form id="settingsForm" class="settings">
+        <label>Hindi voice <select id="voiceHi"></select></label>
+        <label>English voice <select id="voiceEn"></select></label>
+        <label>Speed <span class="range-row"><span>Slow</span><input id="rateInput" type="range" min="0" max="5" step="1"><span>Fast</span></span></label>
+        <label>After writing, read back
+          <select id="readbackInput">
+            <option value="short">The last few words (recommended)</option>
+            <option value="full">The whole new line</option>
+            <option value="off">Nothing, just a soft tone</option>
+          </select>
+          <small class="hint">By voice: “har line sunao” · “thoda sunao” · “mat sunao”</small>
+        </label>
+        <label class="check"><input id="tipsInput" type="checkbox"><span>Spoken tips the first time something is useful <small>For example, how to undo after the first line</small></span></label>
+        <div class="actions"><button type="button" id="testVoiceBtn" class="btn primary">Test voice</button></div>
+        <p class="fine">Voices come from this computer. More Hindi voices can be added in the operating system's speech settings.</p>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== Review ===== -->
+  <div id="reviewDialog" class="dialog" hidden>
+    <div class="dialog-card wide" role="dialog" aria-modal="true" aria-labelledby="reviewTitle">
+      <div class="dialog-head">
+        <div>
+          <p id="reviewKicker" class="kicker">Review before submitting</p>
+          <h2 id="reviewTitle">All your answers</h2>
+        </div>
+        <button class="btn ghost small" data-close>Close <span class="key-hint dark">Esc</span></button>
+      </div>
+      <ol id="reviewList" class="review-list"></ol>
+      <div class="actions">
+        <button id="reviewSubmitBtn" class="btn primary">Submit exam…</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Voice dock: present on every voice screen ===== -->
+  <footer class="dock no-print" aria-label="Voice">
+    <button id="talkBtn" class="talk" aria-label="Hold to speak">
+      <canvas id="level" class="level" width="120" height="120" aria-hidden="true"></canvas>
+      <span class="mic" aria-hidden="true"></span>
+    </button>
+    <div class="captions">
+      <p class="cap cap-swalekh"><span class="who">Swalekh</span><span id="status" role="status" aria-live="off"></span></p>
+      <p class="cap cap-you"><span class="who">You</span><span id="heard" class="heard"></span></p>
+    </div>
+    <div class="dock-tools">
+      <button id="helpBtn" class="tool" aria-label="All commands (H)"><span class="tool-icon" aria-hidden="true">?</span><span>Commands <kbd>H</kbd></span></button>
+      <button id="settingsBtn" class="tool" aria-label="Voice settings"><span class="tool-icon" aria-hidden="true">♪</span><span>Voice</span></button>
+    </div>
+  </footer>
+
+  <details class="sim no-print">
+    <summary>Test without a microphone</summary>
+    <form id="simForm">
+      <label for="simInput">Type what the student would say and press Enter. It is handled exactly like speech.</label>
+      <input id="simInput" placeholder="e.g. Photosynthesis ek process hai full stop  ·  chauthe prashn par chalo" autocomplete="off">
+      <label class="inline"><input type="checkbox" id="simCommand"> Treat as a command (like holding C)</label>
+    </form>
+    <p class="fine">Invigilator view: open <a href="invigilator.html" target="_blank" rel="noopener">invigilator.html</a> in another tab. Short demo timer: add <code>?demo=1</code> to the address.</p>
+  </details>
+
+  <script src="js/paper.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/speech.js"></script>
+  <script src="js/commands.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

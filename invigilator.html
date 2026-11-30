@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Swalekh — Invigilator view</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    body { padding-bottom: 2rem; }
+    .inv-clock { display: grid; justify-items: end; line-height: 1.1; }
+    .inv-clock .timer { font-size: 1.8rem; }
+    .inv { max-width: 1200px; margin: 1.5rem auto; padding: 0 2rem; display: grid; gap: 1.5rem; }
+    .card { background: var(--paper); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.3rem 1.7rem; }
+    .card h2 { margin: 0 0 .8rem; font-size: 1.2rem; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+    .stat dt { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+    .stat dd { margin: 0; font-size: 1.3rem; font-weight: 800; }
+    .qa { border-top: 2px solid var(--line); padding: .8rem 0; }
+    .qa h3 { margin: 0 0 .3rem; font-size: 1rem; }
+    .qa p { margin: 0; white-space: pre-wrap; font-size: 1.05rem; }
+    table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    th, td { text-align: left; padding: .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+    .type { font-weight: 700; }
+    .type.command { color: var(--accent); }
+    .type.dictation { color: var(--ok); }
+    .readonly { color: var(--muted); font-size: .85rem; }
+    audio { height: 32px; max-width: 220px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">स्व</span>
+      <div class="brand-text">
+        <span class="brand-name">Swalekh · Invigilator</span>
+        <span class="brand-tag">Read-only. Answers cannot be edited here.</span>
+      </div>
+    </div>
+    <div class="where"><span id="invStudent" class="paper-title"></span></div>
+    <div class="inv-clock"><span class="clock-label">time left</span><span id="invTimer" class="timer">--:--</span></div>
+  </header>
+
+  <main class="inv">
+    <section class="card">
+      <h2>Status</h2>
+      <dl class="grid">
+        <div class="stat"><dt>Stage</dt><dd id="invPhase">—</dd></div>
+        <div class="stat"><dt>On question</dt><dd id="invCurrent">—</dd></div>
+        <div class="stat"><dt>Answered</dt><dd id="invAnswered">—</dd></div>
+        <div class="stat"><dt>Microphone</dt><dd id="invMic">—</dd></div>
+      </dl>
+    </section>
+
+    <section class="card">
+      <h2>Answers so far</h2>
+      <div id="invAnswers"></div>
+    </section>
+
+    <section class="card">
+      <h2>Audio log</h2>
+      <p class="readonly">Every time the student spoke: what Swalekh heard, what it did, and the original recording.</p>
+      <table>
+        <thead><tr><th>Time</th><th>Q</th><th>Type</th><th>What was heard</th><th>Confidence</th><th>Recording</th></tr></thead>
+        <tbody id="invLog"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="js/paper.js"></script>
+  <script src="js/store.js"></script>
+  <script>
+    (function () {
+      const P = window.SWALEKH_PAPER;
+      const S = window.SwalekhStore;
+      const $ = id => document.getElementById(id);
+      const audioUrls = {};
+      let lastLogLength = -1;
+
+      const phaseNames = {
+        "welcome": "Not started", "setup-lang": "Setup", "setup-name": "Setup", "setup-roll": "Setup",
+        "setup-confirm": "Setup", "setup-practice": "Setup", "practice": "Practice (clock not running)", "exam": "Writing", "submitted": "Submitted"
+      };
+
+      function clock(ms) {
+        const t = Math.ceil(ms / 1000), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+        const pad = n => String(n).padStart(2, "0");
+        return (h ? h + ":" : "") + pad(m) + ":" + pad(s);
+      }
+
+      async function audioFor(clipId) {
+        if (!clipId) return null;
+        if (audioUrls[clipId]) return audioUrls[clipId];
+        const clip = await S.getClip(clipId);
+        if (!clip || !clip.blob) return null;
+        audioUrls[clipId] = URL.createObjectURL(clip.blob);
+        return audioUrls[clipId];
+      }
+
+      let busy = false;
+      async function render() {
+        if (busy) return;
+        busy = true;
+        try { await draw(); } finally { busy = false; }
+      }
+
+      async function draw() {
+        const st = S.loadState();
+        if (!st) { $("invPhase").textContent = "No exam yet"; return; }
+        $("invStudent").textContent = st.student && st.student.name ? `${st.student.name} · Roll ${st.student.roll}` : "Student not set";
+        $("invPhase").textContent = (phaseNames[st.phase] || st.phase) + (st.listening ? " · speaking" : "") + (st.dictationPaused ? " · paused" : "");
+        $("invCurrent").textContent = "Q" + (st.current + 1);
+        const answered = st.answers.filter(a => a.text.trim()).length;
+        $("invAnswered").textContent = `${answered} of ${P.questions.length}`;
+        $("invMic").textContent = { ok: "Working", denied: "Blocked", lost: "Disconnected!", unknown: "—" }[st.micStatus] || "—";
+        const left = st.startedAt ? Math.max(0, st.startedAt + st.durationMs - Date.now()) : st.durationMs;
+        $("invTimer").textContent = st.phase === "submitted" ? "Done" : clock(left);
+
+        const answersEl = $("invAnswers");
+        answersEl.innerHTML = "";
+        P.questions.forEach((q, i) => {
+          const div = document.createElement("div");
+          div.className = "qa";
+          const h = document.createElement("h3");
+          h.textContent = `Q${q.id}. ${q.text}`;
+          const p = document.createElement("p");
+          p.textContent = st.answers[i].text.trim() || "(empty)";
+          div.append(h, p);
+          answersEl.appendChild(div);
+        });
+
+        if (st.log.length === lastLogLength) return;
+        lastLogLength = st.log.length;
+        const body = $("invLog");
+        body.innerHTML = "";
+        for (const entry of [...st.log].reverse()) {
+          const tr = document.createElement("tr");
+          const cells = [
+            new Date(entry.t).toLocaleTimeString("en-IN"),
+            "Q" + entry.q,
+            entry.command ? `command: ${entry.command}` : entry.type,
+            entry.text || "",
+            entry.confidence == null ? "—" : Math.round(entry.confidence * 100) + "%"
+          ];
+          cells.forEach((value, idx) => {
+            const td = document.createElement("td");
+            td.textContent = value;
+            if (idx === 2) td.className = "type " + entry.type;
+            tr.appendChild(td);
+          });
+          const audioTd = document.createElement("td");
+          const url = await audioFor(entry.clipId);
+          if (url) {
+            const audio = document.createElement("audio");
+            audio.controls = true;
+            audio.src = url;
+            audioTd.appendChild(audio);
+          } else {
+            audioTd.textContent = "—";
+          }
+          tr.appendChild(audioTd);
+          body.appendChild(tr);
+        }
+      }
+
+      window.addEventListener("storage", e => { if (e.key === S.STATE_KEY) render(); });
+      setInterval(render, 1000);
+      render();
+    })();
+  </script>
+</body>
+</html>
