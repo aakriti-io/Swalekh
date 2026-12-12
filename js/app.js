@@ -96,7 +96,8 @@
     : { text: q.text, lang: q.lang };
   const lines = n => pick(`${n} ${n > 1 ? "लाइनें" : "लाइन"}`, `${n} ${n > 1 ? "lines" : "line"}`);
   const guessLang = text => (/[ऀ-ॿ]/.test(text) ? "hi-IN" : "en-IN");
-  const spoken = text => ({ text, lang: guessLang(text) });
+  // Answer text read aloud: maths symbols are turned back into words ("x²" is heard as "x squared").
+  const spoken = text => ({ text: C.speakMaths(text), lang: guessLang(text) });
   const recognitionLang = () => (state.mode === "en" ? "en-IN" : "hi-IN");
   const inPractice = () => state.phase === "practice";
   const answer = () => (inPractice() ? state.practice : state.answers[state.current]);
@@ -449,6 +450,7 @@
       en("To fix mistakes: undo. Remove the last line. Remove the line after oxygen. Or clear the whole answer."),
       en("To move: next question, go to question four, or skip this one."),
       en("You can ask: where am I, how much time is left, which questions are left. At the end: review, then submit."),
+      en("For maths and science, just say it: x squared plus two x equals five, or H two O. I write the symbols and read them back in words."),
       en("To change the speed or the voice, say: settings."),
       en("Anything you never want written, say it while holding C. To hear this again, say: help.")
     ]);
@@ -459,6 +461,7 @@
       hi("गलती हो तो: अनडू। आखिरी लाइन हटाओ। ऑक्सीजन के बाद वाली लाइन हटाओ। या पूरा उत्तर मिटाओ।"),
       hi("आगे पीछे जाने के लिए: अगले प्रश्न पर चलो, चौथे प्रश्न पर चलो, या इसे बाद में करेंगे।"),
       hi("पूछ सकते हैं: मैं कहाँ हूँ, कितना समय बचा है, कौन से प्रश्न बाकी हैं। आखिर में: सब सुनाओ, फिर सबमिट।"),
+      hi("गणित और विज्ञान बोलकर लिखिए: x स्क्वायर प्लस 2x बराबर 5, या H two O। मैं इन्हें चिह्नों में लिखूँगा और पढ़ते समय शब्दों में सुनाऊँगा।"),
       hi("आवाज़ की गति या आवाज़ बदलनी हो तो बोलिए: सेटिंग्स।"),
       hi("जिस बात को बिल्कुल नहीं लिखवाना, उसे C दबाकर बोलिए। यह मदद दोबारा सुनने के लिए: मदद।")
     ]);
@@ -709,7 +712,10 @@
     if (!result.ok) {
       if (cmd.bare && rest && !result.nothing) return askToWrite();
       tone("error");
-      if (result.nothing) return say([L("जी,", "Okay, nothing is written"), spoken(quoted), L(cmd.type === "deleteAfter" ? "के बाद कुछ नहीं लिखा है।" : "से पहले कुछ नहीं लिखा है।", cmd.type === "deleteAfter" ? "— there is nothing after it." : "— there is nothing before it.")]);
+      if (result.nothing) {
+        if (EN()) return say([en(cmd.type === "deleteAfter" ? "Nothing is written after" : "Nothing is written before"), spoken(quoted), en("so I didn't change anything.")]);
+        return say([hi("जी,"), spoken(quoted), hi(cmd.type === "deleteAfter" ? "के बाद कुछ नहीं लिखा है।" : "से पहले कुछ नहीं लिखा है।")]);
+      }
       return say([L("माफ़ कीजिए, उत्तर में", "Sorry, I couldn't find"), spoken(quoted), L("नहीं मिला। पूरा उत्तर सुनने के लिए बोलिए: पढ़ के सुनाओ।", "in your answer. To hear the whole answer, say: read my answer.")]);
     }
     pushHistory();
@@ -940,6 +946,35 @@
   }
 
   // ---------- what to do with each utterance ----------
+  // ---------- fallback when speech recognition is not available ----------
+  // The microphone recording works without the internet, the speech-to-text service does not. If recognition fails
+  // while she is answering, her words are kept as an audio answer inside the answer itself, for the examiner to hear.
+  let recognitionDown = false;
+
+  function audioMarker(n) {
+    return pick(`[ऑडियो उत्तर ${n}: परीक्षक के लिए सुरक्षित]`, `[Audio answer ${n}: saved for the examiner]`);
+  }
+
+  async function saveAudioAnswer(meta) {
+    const a = answer();
+    pushHistory();
+    a.audio = a.audio || [];
+    a.audio.push(meta.clipId);
+    const n = a.audio.length;
+    a.text = (a.text.trim() ? a.text.trim() + " " : "") + audioMarker(n) + ".";
+    if (!inPractice()) state.skipped[state.current] = false;
+    addLog(Object.assign({ type: "audio-answer", text: `Audio answer ${n} (speech recognition unavailable)` }, meta));
+    save(); render();
+    tone("saved");
+    if (!recognitionDown) {
+      recognitionDown = true;
+      return say(L(
+        `बोली को लिखने वाली सेवा अभी नहीं चल रही, इसलिए यह लिखा नहीं जा सका। पर कुछ खोया नहीं है: आपकी बात ऑडियो उत्तर ${n} के रूप में इसी उत्तर में सुरक्षित है, परीक्षक इसे सुनेंगे। बोलते रहिए, मैं सब सुरक्षित करता रहूँगा। प्रश्न बदलने के लिए N और P दबाइए, समय के लिए T। सेवा लौटते ही मैं फिर से लिखने लगूँगा।`,
+        `The speech service isn't working right now, so I couldn't write that. But nothing is lost: I've saved what you said as audio answer ${n} in this answer, and the examiner will listen to it. Keep speaking and I'll keep saving. To move between questions press N and P, and T tells the time. As soon as the service is back, I'll start writing again.`));
+    }
+    return say(L(`ऑडियो उत्तर ${n} सुरक्षित।`, `Saved as audio answer ${n}.`));
+  }
+
   async function handleUtterance(text, confidence, blob, error) {
     text = (text || "").trim();
     let clipId = null;
@@ -956,9 +991,17 @@
       if (error === "not-allowed" || error === "service-not-allowed" || state.micStatus === "denied") {
         return say(L("माफ़ कीजिए, माइक्रोफ़ोन की अनुमति नहीं है। कृपया निरीक्षक को बताइए।", "Sorry, the microphone isn't allowed. Please tell the invigilator."));
       }
-      if (error === "network") return say(L("माफ़ कीजिए, बोली पहचानने की सेवा से जुड़ नहीं पा रहा। इंटरनेट जाँचिए।", "Sorry, I can't reach the speech service. Please check the internet."));
+      const serviceDown = error === "network" || error === "language-not-supported" || !listener.supported || navigator.onLine === false;
+      const heardSomething = blob && (!listener.analyser || peakLevel >= 0.04);
+      if (serviceDown && heardSomething && (state.phase === "exam" || state.phase === "practice")) return saveAudioAnswer(meta);
+      if (serviceDown) return say(L("माफ़ कीजिए, बोली पहचानने की सेवा से जुड़ नहीं पा रहा। इंटरनेट जाँचिए।", "Sorry, I can't reach the speech service. Please check the internet."));
       if (listener.analyser && peakLevel < 0.04) return say(L("माफ़ कीजिए, माइक्रोफ़ोन से आवाज़ नहीं आ रही। माइक पास रखकर फिर से बोलिए।", "Sorry, no sound is coming from the microphone. Move it closer and try again."));
       return say(L("माफ़ कीजिए, कुछ सुनाई नहीं दिया। स्पेस दबाए रखिए, बोलिए, फिर छोड़िए।", "Sorry, I didn't hear anything. Hold Space, speak, then let go."));
+    }
+
+    if (recognitionDown) {
+      recognitionDown = false;
+      await say(L("सेवा फिर से चल रही है। अब मैं फिर से लिख रहा हूँ।", "The speech service is back. I'm writing your words again."));
     }
 
     switch (state.phase) {
@@ -1119,6 +1162,12 @@
       queuedAnnouncement = null;
       setTimeout(() => announce(a.text, a.withTone), 1200);
     }
+  }
+
+  if (/[?&]test=1/.test(location.search)) {
+    window.__swalekhTest = {
+      utter: (text, error, blob, peak) => { if (peak != null) peakLevel = peak; return handleUtterance(text, 0.9, blob || null, error || null); }
+    };
   }
 
   listener.onInterim = text => { $("heard").textContent = text; };

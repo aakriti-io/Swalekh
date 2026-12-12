@@ -565,7 +565,7 @@
 
   // Spoken punctuation becomes real punctuation. Nothing else in the dictation is changed.
   function applyPunctuation(text) {
-    return (text || "")
+    return applyMaths((text || "")
       .replace(/\s*(new paragraph|naya paragraph|नया पैराग्राफ|नया पेराग्राफ|नई पंक्ति)\s*/gi, "\n\n")
       .replace(/\s*(full stop|फुल स्टॉप|फुलस्टॉप|फुल स्टोप)\s*/gi, ". ")
       .replace(/\s*(poorn viraam|purn viram|poorn viram|पूर्ण विराम|पूर्णविराम)\s*/gi, "। ")
@@ -574,12 +574,99 @@
       .replace(/ +\n/g, "\n")
       .replace(/\n +/g, "\n")
       .replace(/ {2,}/g, " ")
-      .trim();
+      .trim());
+  }
+
+  // ---------- maths and science by voice ----------
+  // "x squared plus two x equals five" → "x² + 2x = 5"; "H two O" → "H₂O"; "hundred degree celsius" → "100 °C".
+  // Only spoken maths is changed: words like "plus" turn into symbols only between numbers or single-letter variables.
+  const NUMW = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+    eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
+    twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100, thousand: 1000 };
+  const SUP = { 0: "⁰", 1: "¹", 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹", "-": "⁻" };
+  const SUB = { 0: "₀", 1: "₁", 2: "₂", 3: "₃", 4: "₄", 5: "₅", 6: "₆", 7: "₇", 8: "₈", 9: "₉" };
+  const sup = n => String(n).split("").map(c => SUP[c] || c).join("");
+  const sub = n => String(n).split("").map(c => SUB[c] || c).join("");
+  const MATH_WORD = /\b(plus|minus|times|multiplied|divided|equals?|squared?|cubed?|power|root)\b|प्लस|माइनस|बराबर|इक्वल|स्क्वायर/i;
+  const ELEMENTS = new Set("H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Fe Cu Zn Ag Au Hg Pb I Br Mn Cr Ni Sn Ba Co".split(" "));
+  // Common Class 10 formulas, so "h2o", "H 2 O" and "H two O" all become H₂O.
+  const FORMULAS = ["C6H12O6", "C2H5OH", "H2SO4", "NaHCO3", "CaCO3", "CuSO4", "ZnSO4", "Fe2O3", "Al2O3", "HNO3", "NaOH", "KOH",
+    "NaCl", "HCl", "CH4", "NH3", "H2O", "CO2", "SO2", "NO2", "MgO", "CaO", "ZnO", "O2", "H2", "N2", "O3", "Cl2"];
+  const FORMULA_RES = FORMULAS.map(f => {
+    const parts = f.match(/[A-Z][a-z]?|\d+/g);
+    const pattern = parts.map(p => /\d/.test(p)
+      ? "(?:" + p + (Object.keys(NUMW).find(w => NUMW[w] === Number(p)) ? "|" + Object.keys(NUMW).find(w => NUMW[w] === Number(p)) : "") + ")"
+      : p.toLowerCase()).join("\\s?");
+    return [new RegExp("(^|[\\s(,])" + pattern + "(?=$|[\\s.,;:)?!।])", "gi"), f.replace(/\d+/g, sub)];
+  });
+
+  function applyMaths(text) {
+    let t = text || "";
+    if (!t) return t;
+    // Chemical formulas.
+    for (const [re, formula] of FORMULA_RES) t = t.replace(re, (m, pre) => pre + formula);
+    // Other formulas the recogniser already wrote in proper case ("Al2O3", "K2Cr2O7").
+    t = t.replace(/\b(?:[A-Z][a-z]?\d*){2,}\b/g, m => {
+      if (!/\d/.test(m)) return m;
+      const parts = m.match(/[A-Z][a-z]?\d*/g) || [];
+      return parts.every(p => ELEMENTS.has(p.replace(/\d+/g, ""))) ? m.replace(/\d+/g, sub) : m;
+    });
+    // Units.
+    t = t.replace(/(\d+(?:\.\d+)?|\b(?:[a-z]+))\s*(?:degrees?|डिग्री)\s*(?:celsius|centigrade|सेल्सियस)\b/gi, (m, n) => (NUMW[n.toLowerCase()] != null ? NUMW[n.toLowerCase()] : n) + " °C")
+      .replace(/(\d+(?:\.\d+)?)\s*(?:per ?cent|प्रतिशत|परसेंट)/gi, "$1%");
+    if (!MATH_WORD.test(t)) return t;
+
+    // Sentences with maths in them: number words become digits ("two x" → "2x" comes later).
+    t = t.split(/(?<=[.?!।])\s+/).map(sentence => {
+      if (!MATH_WORD.test(sentence)) return sentence;
+      let x = sentence.replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)\b/gi,
+        w => String(NUMW[w.toLowerCase()]));
+      // Powers and roots.
+      x = x.replace(/\b(?:square root of|under root|root of|अंडर रूट)\s+(\S+)/gi, "√$1")
+        .replace(/(\S+?)\s+(?:to the power(?: of)?|raised to(?: the power(?: of)?)?|power)\s+(-?\d+)/gi, (m, b, n) => b + sup(n))
+        .replace(/(\b[a-z]|\d|\))\s*(?:squared|ka square|का स्क्वायर)\b/gi, "$1²")
+        .replace(/(\b[b-hj-z]|\d|\))\s*(?:square|स्क्वायर)\b(?!\s+root)/gi, "$1²")
+        .replace(/(\b[a-z]|\d|\))\s*cubed\b/gi, "$1³")
+        .replace(/(\b[b-hj-z]|\d|\))\s*cube\b(?!\s+root)/gi, "$1³");
+      // "2 x" → "2x" (a coefficient spoken before a variable).
+      x = x.replace(/\b(\d+)\s+([a-z])(?=[²³⁴\s.,;:)?!]|$)(?![a-z])/g, (m, n, v) => (v === "a" || v === "i") ? m : n + v);
+      // Operators, only between operands.
+      const OPD = "(?:\\d+(?:\\.\\d+)?[a-z]?[²³⁰¹⁴-⁹]*|\\b[a-hj-z]\\b[²³⁰¹⁴-⁹]*|√\\S+|\\))";
+      const ops = [
+        ["(?:plus|प्लस)", "+"], ["(?:minus|माइनस)", "−"], ["(?:times|multiplied by|into|गुणा)", "×"],
+        ["(?:divided by|भाग)", "÷"], ["(?:is equal to|is equals to|equal to|equals|इक्वल टू|बराबर)", "="]
+      ];
+      for (let pass = 0; pass < 3; pass++) {
+        for (const [word, sym] of ops) {
+          x = x.replace(new RegExp("(" + OPD + ")\\s+" + word + "\\s+(?=" + OPD + ")", "gi"), "$1 " + sym + " ");
+        }
+      }
+      return x;
+    }).join(" ");
+    return t;
+  }
+
+  // For reading aloud: symbols back into words, so "x² + 2x = 5" is heard as "x squared plus 2 x equals 5".
+  function speakMaths(text) {
+    const t = text || "";
+    if (!/[²³⁰¹⁴-⁹₀-₉√×÷−+=°%]/.test(t)) return t;
+    const fromSub = s => s.split("").map(c => { const i = "₀₁₂₃₄₅₆₇₈₉".indexOf(c); return i >= 0 ? String(i) : c; }).join("");
+    const fromSup = s => s.split("").map(c => { const i = "⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c); return i >= 0 ? String(i) : (c === "⁻" ? "minus " : c); }).join("");
+    return t
+      .replace(/(?:[A-Z][a-z]?[₀-₉]*){1,}/g, m => /[₀-₉]/.test(m) ? m.match(/[A-Z][a-z]?|[₀-₉]+/g).map(p => /[₀-₉]/.test(p) ? fromSub(p) : p).join(" ") : m)
+      .replace(/²/g, " squared").replace(/³/g, " cubed")
+      .replace(/[⁻⁰¹⁴-⁹]+/g, m => " to the power " + fromSup(m))
+      .replace(/√/g, "square root of ")
+      .replace(/\s*×\s*/g, " times ").replace(/\s*÷\s*/g, " divided by ")
+      .replace(/\s*−\s*/g, " minus ").replace(/(\S)\s*\+\s*/g, "$1 plus ").replace(/\s*=\s*/g, " equals ")
+      .replace(/\s*°C/g, " degrees Celsius").replace(/%/g, " percent")
+      .replace(/\b(\d+)([a-z])\b/g, "$1 $2")
+      .replace(/ {2,}/g, " ").trim();
   }
 
   // Split an answer into sentence tokens, keeping paragraph breaks as separate tokens.
   function tokenize(text) {
-    return (text || "").match(/[^.।?!\n]+[.।?!]*\s*|\n+/g) || [];
+    return (text || "").match(/(?:[^.।?!\n]|\.(?=\d))+[.।?!]*\s*|\n+/g) || [];
   }
 
   function sentences(text) {
@@ -617,7 +704,7 @@
   }
 
   window.SwalekhCommands = {
-    stripWake, stripWeakWake, canonicalize, parseCommand, detectBareCommand, splitAtWake, looksLikeCommand, deleteAfter, deleteBefore, deletePhrase, replacePhrase, endingAround, isYes, isNo, isSubmitConfirm, parseLanguageChoice, parseNameRoll,
+    stripWake, stripWeakWake, canonicalize, parseCommand, applyMaths, speakMaths, detectBareCommand, splitAtWake, looksLikeCommand, deleteAfter, deleteBefore, deletePhrase, replacePhrase, endingAround, isYes, isNo, isSubmitConfirm, parseLanguageChoice, parseNameRoll,
     parseRoll, parseName, applyPunctuation, tokenize, sentences, replaceSentence, deleteLastSentence, findNumber, normalize
   };
 })();

@@ -26,6 +26,9 @@
     .type { font-weight: 700; }
     .type.command { color: var(--accent); }
     .type.dictation { color: var(--ok); }
+    .type.audio-answer { color: #b4540a; font-weight: 700; }
+    .audio-answer { display: flex; align-items: center; gap: 12px; margin: 8px 0; padding: 8px 12px; border-radius: 10px; background: #fff4e5; color: #8a3f00; font-weight: 600; }
+    .audio-answer audio { height: 32px; }
     .readonly { color: var(--muted); font-size: .85rem; }
     audio { height: 32px; max-width: 220px; }
   </style>
@@ -77,6 +80,7 @@
       const S = window.SwalekhStore;
       const $ = id => document.getElementById(id);
       const audioUrls = {};
+      let lastAnswersKey = "";
       let lastLogLength = -1;
 
       const phaseNames = {
@@ -119,6 +123,9 @@
         $("invTimer").textContent = st.phase === "submitted" ? "Done" : clock(left);
 
         const answersEl = $("invAnswers");
+        const answersKey = JSON.stringify(st.answers.map(a => [a.text, a.audio || []]));
+        if (answersKey !== lastAnswersKey) {
+        lastAnswersKey = answersKey;
         answersEl.innerHTML = "";
         P.questions.forEach((q, i) => {
           const div = document.createElement("div");
@@ -128,8 +135,25 @@
           const p = document.createElement("p");
           p.textContent = st.answers[i].text.trim() || "(empty)";
           div.append(h, p);
+          // Audio answers: kept when speech recognition was unavailable, so the examiner can hear the student's words.
+          (st.answers[i].audio || []).forEach((clipId, k) => {
+            const row = document.createElement("div");
+            row.className = "audio-answer";
+            const label = document.createElement("span");
+            label.textContent = `Audio answer ${k + 1} (not transcribed)`;
+            row.appendChild(label);
+            audioFor(clipId).then(url => {
+              if (!url) return;
+              const audio = document.createElement("audio");
+              audio.controls = true;
+              audio.src = url;
+              row.appendChild(audio);
+            });
+            div.appendChild(row);
+          });
           answersEl.appendChild(div);
         });
+        }
 
         if (st.log.length === lastLogLength) return;
         lastLogLength = st.log.length;
