@@ -442,9 +442,9 @@
     const en = /(^|\s)(english|इंग्लिश|अंग्रेजी|अंग्रेज़ी|angrezi|angreji)(\s|$)/.test(t);
     const hi = /(^|\s)(hindi|हिंदी|हिन्दी)(\s|$)/.test(t);
     if (en === hi) return null;
-    if (!/(^|\s)(in|mein|me|main|में|मे|इन|explain|read|say|repeat|bolo|batao|padho|sunao|एक्सप्लेन|रीड|बोलो|बताओ|पढ़ो|सुनाओ|samjhao|समझाओ)(\s|$)/.test(t)) return null;
+    if (!/(^|\s)(in|mein|me|main|में|मे|इन|explain|read|say|repeat|bolo|batao|padho|sunao|एक्सप्लेन|रीड|बोलो|बताओ|पढ़ो|सुनाओ|samjhao|समझाओ|translate|ट्रांसलेट)(\s|$)/.test(t)) return null;
     // Every word must belong to the request, so an answer that mentions "English" is never mistaken for it.
-    const OK = /^(in|mein|me|main|में|मे|इन|explain|read|say|repeat|speak|bolo|batao|padho|sunao|samjhao|एक्सप्लेन|रीड|बोलो|बताओ|पढ़ो|सुनाओ|समझाओ|बोलिए|बताइए|पढ़िए|सुनाइए|समझाइए|the|question|it|this|that|please|again|can|you|prashn|प्रश्न|सवाल|sawal|क्वेश्चन|ye|yeh|यह|ये|ise|isko|इसे|इसको|dobara|दोबारा|phir|फिर|se|से|plz|प्लीज|प्लीज़|karo|करो|kijiye|कीजिए|english|इंग्लिश|अंग्रेजी|अंग्रेज़ी|angrezi|angreji|hindi|हिंदी|हिन्दी)$/;
+    const OK = /^(in|mein|me|main|में|मे|इन|explain|read|say|repeat|speak|bolo|batao|padho|sunao|samjhao|एक्सप्लेन|रीड|बोलो|बताओ|पढ़ो|सुनाओ|समझाओ|बोलिए|बताइए|पढ़िए|सुनाइए|समझाइए|the|question|it|this|that|please|again|can|you|prashn|प्रश्न|सवाल|sawal|क्वेश्चन|ye|yeh|यह|ये|ise|isko|इसे|इसको|dobara|दोबारा|phir|फिर|se|से|plz|प्लीज|प्लीज़|karo|करो|kijiye|कीजिए|translate|ट्रांसलेट|दिस|क्वेश्चन|क्वेश्चंस|क्वेश्चन्स|इट|द|दी|अगेन|कैन|यू|दैट|देट|मी|मुझे|स्पीक|से|बोलिए|बताइए|पढ़िए|सुनाइए|समझाइए|सेम|english|इंग्लिश|अंग्रेजी|अंग्रेज़ी|angrezi|angreji|hindi|हिंदी|हिन्दी)$/;
     if (!words.every(w => OK.test(w))) return null;
     return { type: "readIn", lang: en ? "en" : "hi" };
   }
@@ -645,7 +645,7 @@
   });
 
   // In Hindi + English mode, English maths words arrive in Hindi script ("एक्स स्क्वायर + 2 एक इस इक्वल टू 5").
-  const DEV_MATH = /(स्क्वायर|स्क्वेयर|क्यूब|इक्वल|प्लस|माइनस|डिवाइडेड|मल्टीप्लाइड|एक्स|सीओ|सी ओ|एच|गिव|[+=])/;
+  const DEV_MATH = /(स्क्वायर|स्क्वेयर|क्यूब|इक्वल|प्लस|माइनस|डिवाइडेड|मल्टीप्लाइड|(?:^|\s)एक्स(?=\s|$)|सीओ|सी ओ|एच|गिव|[+=])/;
   const DEV_WORDS = [
     // Formulas from the photosynthesis and respiration equations, as Chrome writes them in Hindi script.
     [/सी\s?(?:6|सिक्स)\s?एच\s?(?:12|ट्वेल्व|ट्वेल्व़)\s?ओ\s?(?:6|सिक्स)/g, "C6H12O6"],
@@ -655,7 +655,7 @@
     [/(?:स्क्वायर|स्क्वेयर)\s+रूट(?:\s+ऑफ)?/g, "square root of"], [/अंडर\s+रूट/g, "square root of"],
     [/स्क्वायर्ड|स्क्वेयर्ड/g, "squared"], [/स्क्वायर|स्क्वेयर/g, "square"], [/क्यूब्ड/g, "cubed"], [/क्यूब/g, "cube"],
     [/प्लस/g, "plus"], [/माइनस/g, "minus"], [/डिवाइडेड\s+बाय/g, "divided by"], [/मल्टीप्लाइड\s+बाय/g, "multiplied by"], [/टाइम्स/g, "times"],
-    [/एक्स/g, "x"], [/वाई/g, "y"], [/ज़ेड|जेड/g, "z"],
+    [/(^|\s)एक्स(?=[\s।.,²+=]|$)/g, "$1x"], [/(^|\s)वाई(?=[\s।.,²+=]|$)/g, "$1y"], [/(^|\s)(?:ज़ेड|जेड)(?=[\s।.,²+=]|$)/g, "$1z"],
     [/(^|\s)(?:ज़ीरो|जीरो)(?=\s|$)/g, "$10"], [/(^|\s)वन(?=\s|$)/g, "$11"], [/(^|\s)टू(?=\s|$)/g, "$12"], [/(^|\s)थ्री(?=\s|$)/g, "$13"],
     [/(^|\s)(?:फोर|फ़ोर)(?=\s|$)/g, "$14"], [/(^|\s)(?:फाइव|फ़ाइव)(?=\s|$)/g, "$15"], [/(^|\s)सिक्स(?=\s|$)/g, "$16"], [/(^|\s)सेवन(?=\s|$)/g, "$17"],
     [/(^|\s)नाइन(?=\s|$)/g, "$19"], [/(^|\s)टेन(?=\s|$)/g, "$110"],
@@ -664,7 +664,7 @@
   function devanagariMaths(t) {
     if (!/[ऀ-ॿ]/.test(t) || !DEV_MATH.test(t)) return t;
     const probe = t.replace(/[+=]/g, "");
-    if (!/(स्क्वायर|स्क्वेयर|क्यूब|इक्वल|प्लस|माइनस|डिवाइडेड|मल्टीप्लाइड|एक्स|सीओ|सी ओ|एच\s?(?:2|टू))/.test(probe) && !/\d\s*[+=]/.test(t)) return t;
+    if (!/(स्क्वायर|स्क्वेयर|क्यूब|इक्वल|प्लस|माइनस|डिवाइडेड|मल्टीप्लाइड|(?:^|\s)एक्स(?=\s|$)|सीओ|सी ओ|एच\s?(?:2|टू))/.test(probe) && !/\d\s*[+=]/.test(t)) return t;
     for (const [re, en] of DEV_WORDS) t = t.replace(re, en);
     return t;
   }
