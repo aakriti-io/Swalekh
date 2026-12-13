@@ -30,6 +30,19 @@
     .audio-answer { display: flex; align-items: center; gap: 12px; margin: 8px 0; padding: 8px 12px; border-radius: 10px; background: #fff4e5; color: #8a3f00; font-weight: 600; }
     .audio-answer audio { height: 32px; }
     .readonly { color: var(--muted); font-size: .85rem; }
+    .proof-hint { margin: -.4rem 0 .6rem; color: var(--muted); font-size: .9rem; }
+    .proof-lines { display: grid; gap: .3rem; margin-top: .3rem; }
+    .proof-line { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr) auto; gap: .6rem; align-items: center; width: 100%; text-align: left;
+      font: inherit; font-size: 1.05rem; color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: 10px; padding: .35rem .5rem; cursor: pointer; transition: background .15s, border-color .15s; }
+    .proof-line:hover { background: var(--accent-soft, #e6eafc); border-color: rgba(35, 64, 216, .25); }
+    .proof-line .play { width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: var(--paper); font-size: .8rem; }
+    .proof-line.playing { background: #fff1ec; border-color: rgba(228, 87, 46, .45); }
+    .proof-line.playing .play { background: var(--live, #e4572e); animation: pulse 1s ease-in-out infinite; }
+    @keyframes pulse { 50% { transform: scale(1.12); } }
+    .proof-line .tag { font-size: .75rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
+    .proof-line.no-voice { cursor: default; }
+    .proof-line.no-voice:hover { background: transparent; border-color: transparent; }
+    .proof-line.no-voice .play { background: var(--line); color: var(--muted); }
     audio { height: 32px; max-width: 220px; }
   </style>
 </head>
@@ -42,7 +55,7 @@
         <span class="brand-tag">Read-only. Answers cannot be edited here.</span>
       </div>
     </div>
-    <div class="where"><span id="invStudent" class="paper-title"></span></div>
+    <div class="where"><span id="invStudent" class="paper-title"></span><a href="paper-setup.html" class="readonly" style="display:block">Set the question paper →</a></div>
     <div class="inv-clock"><span class="clock-label">time left</span><span id="invTimer" class="timer">--:--</span></div>
   </header>
 
@@ -74,6 +87,7 @@
 
   <script src="js/paper.js"></script>
   <script src="js/store.js"></script>
+  <script src="js/commands.js"></script>
   <script>
     (function () {
       const P = window.SWALEKH_PAPER;
@@ -104,6 +118,39 @@
       }
 
       let busy = false;
+      const C = window.SwalekhCommands;
+      const norm = t => (t || "").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+      // The clip behind a line: the latest dictation for that question whose words match the line.
+      function clipForLine(log, q, line) {
+        const l = norm(line);
+        if (!l) return null;
+        const lw = new Set(l.split(" "));
+        for (let i = log.length - 1; i >= 0; i--) {
+          const e = log[i];
+          if (e.type !== "dictation" || e.q !== q || !e.clipId) continue;
+          const t = norm(C.applyPunctuation(e.text));
+          if (!t) continue;
+          if (t.includes(l) || l.includes(t)) return e.clipId;
+          const tw = t.split(" ");
+          const shared = tw.filter(w => lw.has(w)).length;
+          if (shared / Math.max(lw.size, 1) >= .6) return e.clipId;
+        }
+        return null;
+      }
+      const player = new Audio();
+      let playingBtn = null;
+      async function playLine(btn, clipId) {
+        const url = await audioFor(clipId);
+        if (!url) return;
+        if (playingBtn) playingBtn.classList.remove("playing");
+        if (playingBtn === btn && !player.paused) { player.pause(); playingBtn = null; return; }
+        playingBtn = btn;
+        btn.classList.add("playing");
+        player.src = url;
+        player.onended = () => { btn.classList.remove("playing"); if (playingBtn === btn) playingBtn = null; };
+        try { await player.play(); } catch (e) { btn.classList.remove("playing"); }
+      }
+
       async function render() {
         if (busy) return;
         busy = true;
@@ -127,14 +174,37 @@
         if (answersKey !== lastAnswersKey) {
         lastAnswersKey = answersKey;
         answersEl.innerHTML = "";
+        const hint = document.createElement("p");
+        hint.className = "proof-hint";
+        hint.textContent = "Click any line to hear the student say it, in her own voice.";
+        answersEl.appendChild(hint);
         P.questions.forEach((q, i) => {
           const div = document.createElement("div");
           div.className = "qa";
           const h = document.createElement("h3");
           h.textContent = `Q${q.id}. ${q.text}`;
-          const p = document.createElement("p");
-          p.textContent = st.answers[i].text.trim() || "(empty)";
-          div.append(h, p);
+          div.appendChild(h);
+          const lines = C.sentences(st.answers[i].text).filter(l => !/^\[(Audio answer|ऑडियो उत्तर)/.test(l));
+          if (!lines.length && !(st.answers[i].audio || []).length) {
+            const p = document.createElement("p");
+            p.textContent = "(empty)";
+            div.appendChild(p);
+          }
+          const list = document.createElement("div");
+          list.className = "proof-lines";
+          lines.forEach((line, k) => {
+            const clipId = clipForLine(st.log, i + 1, line);
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "proof-line" + (clipId ? "" : " no-voice");
+            btn.innerHTML = '<span class="play" aria-hidden="true">' + (clipId ? "▶" : "✎") + '</span><span class="txt"></span><span class="tag"></span>';
+            btn.querySelector(".txt").textContent = line;
+            btn.querySelector(".tag").textContent = clipId ? "Line " + (k + 1) + " · her voice" : "Line " + (k + 1) + " · edited by voice command";
+            btn.setAttribute("aria-label", clipId ? `Play the student's voice for line ${k + 1}` : `Line ${k + 1}, edited by voice command`);
+            if (clipId) btn.addEventListener("click", () => playLine(btn, clipId));
+            list.appendChild(btn);
+          });
+          div.appendChild(list);
           // Audio answers: kept when speech recognition was unavailable, so the examiner can hear the student's words.
           (st.answers[i].audio || []).forEach((clipId, k) => {
             const row = document.createElement("div");

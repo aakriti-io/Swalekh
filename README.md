@@ -8,6 +8,32 @@ Swalekh replaces the human scribe with one that only writes what it hears. It re
 
 Built for the Scaler × Wispr Flow "Build for Bharat" hackathon · Theme: **Inclusive education**.
 
+**Start here:** [Landing page](https://aakriti-io.github.io/Swalekh/home.html) · [Live exam](https://aakriti-io.github.io/Swalekh/) · [Meet Kavya, our persona](https://aakriti-io.github.io/Swalekh/story.html) · [Invigilator view](https://aakriti-io.github.io/Swalekh/invigilator.html) · [Teachers: set a paper](https://aakriti-io.github.io/Swalekh/paper-setup.html)
+
+## At a glance
+
+**Who it's for:** Kavya, 15, blind since birth, writing her Class 10 boards in a government Hindi-medium school. She is a persona built from documented student experiences and calls with two schools for the blind in Bengaluru (13 Dec 2026). One school still depends on volunteer scribes and has availability and cost problems "most of the time". The other already lets students write exams on laptops, so the laptop is already accepted in the exam hall.
+
+**Problems it solves**
+
+| Problem with a human scribe | What Swalekh does |
+|---|---|
+| A scribe has to be found, and may cancel or arrive late | Always available on any school laptop with Chrome |
+| The scribe's speed decides her marks | She speaks at her own pace; extra time is added automatically |
+| She can't check what was written | Every line is read back; she edits by voice ("remove the line after oxygen") |
+| Numbers and "not" get misheard, and change the meaning | A risky-word check: "I heard the numbers 100 and 37, and the word not" |
+| The scribe may not write her language | Hindi, English and Hinglish, for answers and commands |
+| No proof of what she actually said | Her own recording sits behind every line in the invigilator view |
+| The internet or speech service fails | Her answer is saved as audio for the examiner, so nothing is lost |
+
+**What makes it different**
+- **Talk like you would to a scribe:** no wake word needed. "Chauthe prashn par chalo", "read my answer", "kitna time bacha hai?" Commands are never written into the answer.
+- **Maths and chemistry by voice:** "x square plus 2x equals 5" becomes x² + 2x = 5; "6 CO2 plus 6 H2O gives C6H12O6" becomes 6CO₂ + 6H₂O → C₆H₁₂O₆.
+- **Eyes-closed mode (press E):** the screen goes dark so anyone can use Swalekh exactly as Kavya does.
+- **Low-vision mode:** "make it bigger" gives large, high-contrast text.
+- **Designed for ears first:** rising and falling tones for listening and done, a spoken summary on submit, words that appear like ink, a live voice ring that shows who is talking, and support for reduced motion.
+- **No AI answers. Only hers.** Swalekh never suggests, completes or improves an answer. Chrome's speech service only turns sound into text; everything else (command detection, mishearing fixes, voice editing, maths, the exam engine, voice proof) is our own code.
+
 ---
 
 ## Run it
@@ -91,6 +117,15 @@ Commands also work in Devanagari as recognised by the browser (e.g. "स्व�
 4. A sentence that sounds like an instruction but is not understood is never written silently. Swalekh reads it back and asks "should I write this?"
 5. Anything said while C is held is never written.
 6. After every piece of dictation, Swalekh says the last few words it wrote, so the student always knows what went on the page.
+
+**Built for the finale:**
+- **Meet Kavya (`story.html`):** the persona behind every decision, a composite built from documented experiences of blind students, with a journey map of exam day "today, with a scribe" versus "with Swalekh".
+- **Her voice behind every line:** in the invigilator view, click any line of an answer and hear the student saying it.
+- **Risky words confirmed:** after each sentence Swalekh confirms numbers and negations ("Check: I heard the numbers 100 and 37, and the word not"), the errors that change marks and that a blind student can't catch by scanning.
+- **Two instructions at once:** "go to question four and replace the second line", "agle prashn par chalo aur mera uttar sunao".
+- **Teachers set the paper (`paper-setup.html`):** type or speak the questions, add the other language, hear them as the student will, and set the time. Extra time (20 minutes per hour) is added automatically.
+- **Writing you can see:** words appear like ink as she speaks, rings ripple while Swalekh listens, and questions slide in the direction she moved. Each has a matching sound cue for the student.
+- **Each spoken answer becomes its own sentence** with a full stop, as a scribe would write it, and at submit she hears a summary: questions answered, lines written and time to spare.
 
 **Maths and science by voice:** spoken maths becomes symbols: "x squared plus two x plus one equals zero" is written as `x² + 2x + 1 = 0`, "H two O" as `H₂O`, "C6H12O6" as `C₆H₁₂O₆`, "hundred degree celsius" as `100 °C`, and "square root of 16" as `√16`. Words only become symbols between numbers or single-letter variables, so "water into glucose" and "a plus point" stay as they are. When the answer is read back, the symbols are spoken as words ("x squared plus 2 x…").
 

@@ -17,3 +17,13 @@ window.SWALEKH_PAPER = {
       textEn: "Why do leaves look green?", textHi: "पत्तियाँ हरी क्यों दिखती हैं?" }
   ]
 };
+
+// A paper set by the teacher on paper-setup.html replaces the sample paper on this computer.
+(function () {
+  try {
+    const saved = JSON.parse(localStorage.getItem("swalekh_paper_v1") || "null");
+    if (saved && Array.isArray(saved.questions) && saved.questions.length) {
+      window.SWALEKH_PAPER = Object.assign({}, window.SWALEKH_PAPER, saved, { custom: true });
+    }
+  } catch (e) { /* keep the sample paper */ }
+})();

@@ -57,6 +57,13 @@
     </div>
   </div>
 
+  <!-- ===== Eyes-closed mode: the screen goes dark, voice only ===== -->
+  <div id="curtain" aria-hidden="true">
+    <div class="curtain-orb"><span></span></div>
+    <p class="curtain-line">Eyes-closed mode · this is how Kavya uses Swalekh</p>
+    <p class="curtain-hint">Hold <kbd>Space</kbd> and speak · <button id="curtainExit" type="button">Press E to open your eyes</button></p>
+  </div>
+
   <!-- ===== Welcome ===== -->
   <section class="stage phase-welcome" aria-labelledby="welcomeTitle">
     <div class="hero">
@@ -68,8 +75,12 @@
         <div class="actions">
           <button id="startBtn" class="btn primary big">Start exam <span class="key-hint">Enter</span></button>
           <button id="newExamBtn" class="btn ghost">Start a new exam</button>
+          <button id="curtainBtn" class="btn ghost eyes-btn" title="The screen goes dark. Use Swalekh by voice alone, as a blind student does.">Try it with your eyes closed <span class="key-hint">E</span></button>
         </div>
         <p class="fine">Best in Google Chrome with a headset microphone. Answers stay on this computer.</p>
+        <div class="persona-links"><a class="persona-link" href="story.html"><img class="persona-ava" src="assets/kavya.png" alt="" width="44" height="44">Who is it for? Meet Kavya →</a>
+        <a class="persona-link" href="paper-setup.html">For teachers: set your own paper →</a>
+        <a class="persona-link" href="home.html">About Swalekh →</a></div>
       </div>
       <ul class="hero-card" aria-label="How it works">
         <li><span class="hk">Space</span><div><strong>Hold and speak</strong><span>Release when you finish. A rising tone means listening, a falling tone means done.</span></div></li>
@@ -295,6 +306,7 @@
           <dl>
             <div><dt><kbd>Space</kbd> hold</dt><dd>Speak (rising tone = listening, falling = done)</dd></div>
             <div><dt><kbd>H</kbd> · <kbd>O</kbd></dt><dd>Hear this help · hear the voice settings (both also open on screen for a helper)</dd></div>
+            <div><dt><kbd>E</kbd> · <kbd>=</kbd></dt><dd>Eyes-closed mode (screen goes dark) · bigger, high-contrast text for low vision (“make it bigger”)</dd></div>
             <div><dt>Hold <kbd>C</kbd></dt><dd>Speak a command without saying “Swalekh”. Nothing said with C held is ever written</dd></div>
             <div><dt>Speak naturally</dt><dd>No need to say “Swalekh” first. Short requests like “chauthe prashn par chalo” or “kitna time bacha hai” are understood; answers are written</dd></div>
             <div><dt><kbd>Esc</kbd></dt><dd>Stop Swalekh speaking</dd></div>

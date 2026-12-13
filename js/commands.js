@@ -139,6 +139,8 @@
       return { type: "changeVoice" };
     }
 
+    if (has(t, /(bada karo|bada likho|bade akshar|बड़ा करो|बड़ा लिखो|बड़े अक्षर|make it bigger|bigger text|large text|zoom in|text bigger|make the text bigger)/)) return { type: "bigText" };
+    if (has(t, /(chhota karo|chota karo|छोटा करो|normal size|smaller text|make it smaller|zoom out|text smaller|make the text smaller)/)) return { type: "normalText" };
     if (has(t, /(thoda sunao|थोड़ा सुनाओ|थोड़ा सा सुनाओ|aakhri shabd sunao|आखिरी शब्द सुनाओ|short readback|read a little)/)) return { type: "readbackShort" };
     if (has(t, /(line mat sunao|लाइन मत सुनाओ|mat sunao|मत सुनाओ|stop reading lines|don't read back|dont read back)/)) return { type: "readbackOff" };
     if (has(t, /(har line sunao|har line padho|हर लाइन सुनाओ|हर लाइन पढ़ो|read each line|read every line|read back each line)/)) return { type: "readbackOn" };
@@ -402,6 +404,8 @@
     ["status", /^(where am i|main kahan hoon|मैं कहाँ हूँ|मैं कहां हूं)\??$/],
     ["time", /^(how much time (is )?left|kitna samay bacha hai|कितना समय बचा है|time left)\??$/],
     ["help", /^(help|madad|मदद|commands|कमांड|kya (kya )?bol sakt\S*( hoon| hun| hu)?|क्या (क्या )?बोल सकत\S*( हूँ| हूं)?|what can i say|what do i say)( please)?\??$/],
+    ["bigText", /^(please )?(make it bigger|make the text bigger|bigger text|large text|zoom in|text bigger|bada karo|bada likho|bade akshar|बड़ा करो|बड़ा लिखो)( please)?$/],
+    ["normalText", /^(please )?(make it smaller|make the text smaller|smaller text|normal size|zoom out|chhota karo|chota karo|छोटा करो)( please)?$/],
     ["changeVoice", /^(please )?(change|switch) (the |your )?voice( please)?$|^(another|different|other) voice( please)?$/],
     ["settings", /^(settings|voice settings|awaaz ki settings|आवाज़ की settings|आवाज की settings|awaaz badalni hai)( please)?$/],
     ["goto", /^(question|prashn|prashna|प्रश्न|सवाल)( number| नंबर)? \S+$/]
@@ -409,6 +413,22 @@
 
   const READ_LOOSE = /(padh|padha|parh|pad|पढ़|पढ)\S*\s*(ke|kar|kr|kar ke|कर|के|करके)?\s*(sunao|suna do|sunaiye|sunado|सुनाओ|सुना दो|सुनाइए)|^(mera )?(uttar|answer|jawab|उत्तर|जवाब) (sunao|सुनाओ)$/;
   const EDIT_END = new RegExp(DEL + "$", "i");
+
+  // "Go to question four and replace the second line": two instructions in one breath, like talking to a person.
+  // Split only if both halves are instructions on their own, so "oxygen and carbon dioxide" is never split.
+  function splitCompound(text) {
+    const re = /\s+(?:and then|and also|and|then|after that|aur phir|aur fir|aur|phir|fir|उसके बाद|और फिर|और|फिर)\s+/gi;
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      const a = text.slice(0, m.index).trim();
+      const b = text.slice(m.index + m[0].length).trim();
+      if (!a || !b) continue;
+      const ca = detectBareCommand(a) || (stripWake(a) !== null ? parseCommand(stripWake(a)) : null);
+      const cb = detectBareCommand(b);
+      if (ca && cb && ca.type !== "unknown" && ca.type !== "empty") return [{ cmd: ca, text: a }, { cmd: cb, text: b }];
+    }
+    return null;
+  }
 
   // Short words a misheard wake word or a polite start turns into; only these may be dropped before a command.
   const FILLER = /^(ek|ik|hey|hi|ok|okay|swa|sva|so|haan|ha|ji|jee|acha|achha|accha|are|arre|please|toh|ab|now|um|uh|एक|हे|जी|अरे|स्व|ओके|अच्छा|तो|अब|हाँ|हां)$/;
@@ -427,6 +447,11 @@
     if (!t) return null;
     const count = t.split(" ").length;
     if (count <= 10 && isClearAnswer(t)) return { type: "clearAnswer", bare: true };
+    // "Replace the second line", "change line 3": rewrite one line.
+    if (count <= 7 && /^(please )?(change|replace|rewrite|correct|fix|redo|badlo|बदलो)\b.*\b(line|लाइन)\b/.test(t) || count <= 6 && /\b(line|लाइन)\b.*\b(badlo|बदलो|change karo|dobara likho|दोबारा लिखो)$/.test(t)) {
+      const n = findNumber(t.replace(/\b(line|लाइन)\b/, ""));
+      if (n) return { type: "changeLine", line: n, newText: "", bare: true };
+    }
     // Word edits ("oxygen ke baad wali line hatao", "photo synthesis ki jagah photosynthesis likho")
     if (count <= 14 && (EDIT_END.test(t) || /^(remove|delete|replace) /.test(t) || /(ki jagah|की जगह|instead of).+(likho|लिखो|likh do|लिख दो)$/.test(t))) {
       const edit = parseWordEdit(raw) || parseWordEdit(t);
@@ -469,7 +494,7 @@
   }
 
   const CUE = /(^|\s)(go|move|jump|take me|read|tell|repeat|say|skip|undo|submit|review|help|stop|pause|resume|open|show|clear|delete|remove|erase|speak|lets|please|can you|could you|where|how much|chalo|chaliye|chalein|chalte|chal|jao|jaiye|jaye|le chalo|kholo|sunao|sunaiye|suna do|sunaao|padho|padhiye|padh do|padhkar|padh ke|batao|bataiye|bata do|bolo|boliye|karo|kariye|kar do|kijiye|hatao|hataiye|hata do|mitao|mita do|badlo|badal do|ruko|rukiye|dikhao|chhodo|chhod do|kitna|kitni|kahan|kaunsa|kaun sa|चलो|चलिए|चलें|चलते|जाओ|जाइए|ले चलो|खोलो|सुनाओ|सुनाइए|सुना दो|पढ़ो|पढ़िए|पढ़ दो|पढ़कर|पढ़ के|बताओ|बताइए|बता दो|बोलो|बोलिए|करो|करिए|कर दो|कीजिए|हटाओ|हटाइए|हटा दो|मिटाओ|मिटा दो|बदलो|बदल दो|रुको|रुकिए|दिखाओ|छोड़ो|छोड़ दो|कितना|कितनी|कहाँ|कहां|कौन सा|कौनसा)(?=\s|$)/;
-  const BARE_OK = new Set(["settings", "skipPractice", "changeVoice", "readbackOn", "readbackOff", "readbackShort", "review", "changeLine",
+  const BARE_OK = new Set(["bigText", "normalText", "settings", "skipPractice", "changeVoice", "readbackOn", "readbackOff", "readbackShort", "review", "changeLine",
     "clearAnswer", "undo", "deleteAfter", "deleteBefore", "deletePhrase", "replacePhrase", "deleteLast", "help", "submit", "repeat", "status",
     "slower", "faster", "readAnswer", "readQuestion", "remaining", "time", "goto", "gotoAsk", "skip", "next", "previous", "pause", "resume"]);
 
@@ -628,14 +653,19 @@
         .replace(/(\b[b-hj-z]|\d|\))\s*(?:square|स्क्वायर)\b(?!\s+root)/gi, "$1²")
         .replace(/(\b[a-z]|\d|\))\s*cubed\b/gi, "$1³")
         .replace(/(\b[b-hj-z]|\d|\))\s*cube\b(?!\s+root)/gi, "$1³");
+      // "6 CO₂" → "6CO₂" (a coefficient before a formula).
+      x = x.replace(/\b(\d+)\s+([A-Z][a-z]?[₀-₉]+(?:[A-Z][a-z]?[₀-₉]*)*|[A-Z][a-z]?[₀-₉]*[A-Z][a-z]?[₀-₉]*)/g, "$1$2");
       // "2 x" → "2x" (a coefficient spoken before a variable).
       x = x.replace(/\b(\d+)\s+([a-z])(?=[²³⁴\s.,;:)?!]|$)(?![a-z])/g, (m, n, v) => (v === "a" || v === "i") ? m : n + v);
       // Operators, only between operands.
-      const OPD = "(?:\\d+(?:\\.\\d+)?[a-z]?[²³⁰¹⁴-⁹]*|\\b[a-hj-z]\\b[²³⁰¹⁴-⁹]*|√\\S+|\\))";
+      const OPD = "(?:\\d*(?:[A-Z][a-z]?[₀-₉]*)*[A-Z][a-z]?[₀-₉]+(?:[A-Z][a-z]?[₀-₉]*)*|\\d+(?:\\.\\d+)?[a-z]?[²³⁰¹⁴-⁹]*|\\b[a-hj-z]\\b[²³⁰¹⁴-⁹]*|√\\S+|\\))";
       const ops = [
         ["(?:plus|प्लस)", "+"], ["(?:minus|माइनस)", "−"], ["(?:times|multiplied by|into|गुणा)", "×"],
-        ["(?:divided by|भाग)", "÷"], ["(?:is equal to|is equals to|equal to|equals|इक्वल टू|बराबर)", "="]
+        ["(?:divided by|भाग)", "÷"], ["(?:is equal to|is equals to|equal to|equals|इक्वल टू|बराबर)", "="],
+        ["(?:gives|yields|produces|forms|bante hain|बनाते हैं)", "→"]
       ];
+      // Variables are lower case in maths: the recogniser capitalises the first word ("X² + 2x").
+      x = x.replace(/(^|[\s(])([A-HJ-Z])(?=[²³⁰¹⁴-⁹]|\s+(?:plus|minus|times|multiplied|divided|equals|is equal|\+|−|×|÷|=))/g, (m, pre, v) => pre + v.toLowerCase());
       for (let pass = 0; pass < 3; pass++) {
         for (const [word, sym] of ops) {
           x = x.replace(new RegExp("(" + OPD + ")\\s+" + word + "\\s+(?=" + OPD + ")", "gi"), "$1 " + sym + " ");
@@ -646,14 +676,24 @@
     return t;
   }
 
+  // Words that change the meaning or the marks if misheard: numbers and negations ("is" vs "isn't").
+  function riskyWords(text) {
+    const t = text || "";
+    const numbers = (t.match(/[−-]?\d+(?:\.\d+)?(?:[²³⁰¹⁴-⁹]+)?/g) || []).slice(0, 4);
+    const neg = t.match(/\b(not|never|no|isn'?t|aren'?t|doesn'?t|don'?t|didn'?t|wasn'?t|weren'?t|cannot|can'?t|won'?t|nahi|nahin)\b|नहीं|(?:^|\s)(?:न|मत)(?=\s|$)/gi) || [];
+    return { numbers, negations: [...new Set(neg.map(w => w.trim().toLowerCase()))].slice(0, 2) };
+  }
+
   // For reading aloud: symbols back into words, so "x² + 2x = 5" is heard as "x squared plus 2 x equals 5".
   function speakMaths(text) {
     const t = text || "";
-    if (!/[²³⁰¹⁴-⁹₀-₉√×÷−+=°%]/.test(t)) return t;
+    if (!/[²³⁰¹⁴-⁹₀-₉√×÷−+=°%→]/.test(t)) return t;
     const fromSub = s => s.split("").map(c => { const i = "₀₁₂₃₄₅₆₇₈₉".indexOf(c); return i >= 0 ? String(i) : c; }).join("");
     const fromSup = s => s.split("").map(c => { const i = "⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c); return i >= 0 ? String(i) : (c === "⁻" ? "minus " : c); }).join("");
     return t
+      .replace(/(\d)([A-Z])/g, "$1 $2")
       .replace(/(?:[A-Z][a-z]?[₀-₉]*){1,}/g, m => /[₀-₉]/.test(m) ? m.match(/[A-Z][a-z]?|[₀-₉]+/g).map(p => /[₀-₉]/.test(p) ? fromSub(p) : p).join(" ") : m)
+      .replace(/\s*→\s*/g, " gives ")
       .replace(/²/g, " squared").replace(/³/g, " cubed")
       .replace(/[⁻⁰¹⁴-⁹]+/g, m => " to the power " + fromSup(m))
       .replace(/√/g, "square root of ")
@@ -704,7 +744,7 @@
   }
 
   window.SwalekhCommands = {
-    stripWake, stripWeakWake, canonicalize, parseCommand, applyMaths, speakMaths, detectBareCommand, splitAtWake, looksLikeCommand, deleteAfter, deleteBefore, deletePhrase, replacePhrase, endingAround, isYes, isNo, isSubmitConfirm, parseLanguageChoice, parseNameRoll,
+    stripWake, stripWeakWake, canonicalize, parseCommand, applyMaths, speakMaths, splitCompound, riskyWords, detectBareCommand, splitAtWake, looksLikeCommand, deleteAfter, deleteBefore, deletePhrase, replacePhrase, endingAround, isYes, isNo, isSubmitConfirm, parseLanguageChoice, parseNameRoll,
     parseRoll, parseName, applyPunctuation, tokenize, sentences, replaceSentence, deleteLastSentence, findNumber, normalize
   };
 })();

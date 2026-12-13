@@ -23,7 +23,7 @@
   const PRACTICE_QUESTION = { id: "अभ्यास", marks: 0, lang: "hi-IN", text: "अभ्यास: कोई भी एक वाक्य बोलिए।", textHi: "अभ्यास: कोई भी एक वाक्य बोलिए।", textEn: "Practice: say any one sentence." };
   const PRACTICE_EXPECT = ["dictation", "readAnswer", "undo", "status"];
   const PRACTICE_OK = ["readAnswer", "readQuestion", "undo", "deleteLast", "changeLine", "status", "help",
-    "deleteAfter", "deleteBefore", "deletePhrase", "replacePhrase", "clearAnswer", "readbackShort",
+    "deleteAfter", "deleteBefore", "deletePhrase", "replacePhrase", "clearAnswer", "readbackShort", "bigText", "normalText",
     "repeat", "slower", "faster", "changeVoice", "readbackOn", "readbackOff", "time", "skipPractice", "empty"];
   const PRACTICE_SAY_HI = [
     "पहला: स्पेस दबाकर रखिए और कोई भी एक वाक्य बोलिए, जैसे: आज मौसम अच्छा है। फिर स्पेस छोड़ दीजिए।",
@@ -47,6 +47,8 @@
 
   let state = S.loadState();
   if (!state || state.version !== 3) state = freshState(); // older saved exams used a different shape
+  // A teacher changed the paper since this exam was saved: start fresh instead of mixing answers.
+  if (state.answers.length !== P.questions.length) state = freshState();
   if (!state.skipped) state.skipped = P.questions.map(() => false);
   // Read-back used to be on/off. Now a short echo is the default, so the student always knows what was written.
   if (typeof state.settings.readback !== "string") state.settings.readback = state.settings.readback ? "full" : "short";
@@ -56,6 +58,8 @@
   let lastSpoken = [];           // for "repeat that"
   let peakLevel = 0;             // loudest mic level during the current hold
   let freshLine = null;          // highlight the line that was just written
+  let freshStart = null;         // where the words just written begin, so they can appear like ink
+  let shownQuestion = null;      // the question last drawn, to slide in a new one
   let reviewing = -1;            // question being read during review
 
   function freshState() {
@@ -115,7 +119,35 @@
     const list = (Array.isArray(parts) ? parts : [parts]).filter(p => p && p.text);
     lastSpoken = list;
     $("status").textContent = list.map(p => p.text).join(" ");
-    return speaker.say(list);
+    // While Swalekh speaks, the eyes-closed screen breathes softly, so people watching can follow along.
+    document.body.classList.add("speaking");
+    return speaker.say(list).then(done => {
+      if (lastSpoken === list) document.body.classList.remove("speaking");
+      return done;
+    });
+  }
+
+  // ---------- eyes-closed mode ----------
+  // The screen goes dark, so a judge, a teacher or a parent uses Swalekh exactly as Kavya does: by voice alone.
+  function toggleCurtain(on) {
+    const next = on === undefined ? !document.body.classList.contains("curtain") : on;
+    document.body.classList.toggle("curtain", next);
+    tone(next ? "start" : "stop");
+    // Before a language is chosen (usually a visitor trying it), Swalekh explains in English.
+    const Lc = (h, e) => (state.mode ? L(h, e) : en(e));
+    say(next
+      ? Lc("आँखें बंद मोड। अब स्क्रीन पूरी तरह अंधेरी है, जैसे काव्या के लिए। स्पेस दबाकर रखिए और मुझसे बात कीजिए। स्क्रीन वापस लाने के लिए E दबाइए।",
+          "Eyes-closed mode. The screen is dark now, just as it is for Kavya. Hold Space and talk to me. Press E to open your eyes.")
+      : Lc("स्क्रीन वापस आ गई।", "The screen is back."));
+  }
+
+  // ---------- low-vision mode ----------
+  function setBigText(on) {
+    state.settings.big = on;
+    save(); render();
+    return say(on
+      ? L("जी, अब अक्षर बड़े हैं और रंग गहरे, कम देखने वालों के लिए। वापस करने के लिए बोलिए: छोटा करो।", "Okay, the text is bigger now, with high contrast for low vision. To go back, say: make it smaller.")
+      : L("जी, अक्षर सामान्य आकार में।", "Okay, the text is back to normal size."));
   }
 
   function addLog(entry) {
@@ -208,6 +240,7 @@
   // ---------- rendering ----------
   function render() {
     document.body.dataset.phase = state.phase;
+    document.body.classList.toggle("big", !!state.settings.big);
     $("student").textContent = state.student.name ? `${state.student.name} · Roll ${state.student.roll}` : "";
     $("paperTitle").textContent = P.title + (DEMO ? " · demo timer" : "");
     $("pausedBadge").hidden = !state.dictationPaused;
@@ -297,15 +330,32 @@
     $("qText").lang = qPart(q).lang.split("-")[0];
     const n = lineCount();
     $("lineCount").textContent = n ? `${n} line${n > 1 ? "s" : ""}` : "";
+    // A new question slides in, so a sighted helper sees the move the student hears.
+    const qKey = (inPractice() ? "p" : state.current);
+    if (shownQuestion !== null && shownQuestion !== qKey) {
+      const dir = typeof shownQuestion === "number" && typeof qKey === "number" && qKey < shownQuestion ? "slide-prev" : "slide-next";
+      document.querySelectorAll(".question, .booklet").forEach(el => {
+        el.classList.remove("slide-next", "slide-prev");
+        void el.offsetWidth;
+        el.classList.add(dir);
+      });
+    }
+    shownQuestion = qKey;
     const box = $("answer");
     box.innerHTML = "";
-    const tokens = C.tokenize(answer().text);
+    const text = answer().text;
+    const tokens = C.tokenize(text);
     if (!tokens.some(t => t.trim())) {
       box.innerHTML = '<p class="placeholder">Hold Space and speak. Your words will appear here exactly as you say them.</p>';
       return;
     }
     let count = 0;
+    let pos = 0;
+    let inkIndex = 0;
     tokens.forEach(tok => {
+      const at = text.indexOf(tok, pos);
+      const start = at < 0 ? pos : at;
+      pos = start + tok.length;
       if (/^\n+$/.test(tok)) { const gap = document.createElement("div"); gap.className = "gap"; box.appendChild(gap); return; }
       if (!tok.trim()) return;
       count++;
@@ -315,10 +365,27 @@
       const no = document.createElement("span");
       no.className = "line-no";
       no.textContent = count;
-      line.append(no, document.createTextNode(tok.trim()));
+      line.appendChild(no);
+      const shown = tok.trim();
+      const shownStart = start + (tok.length - tok.trimStart().length);
+      const cut = freshStart == null ? shown.length : Math.min(shown.length, Math.max(0, freshStart - shownStart));
+      if (cut > 0) line.appendChild(document.createTextNode(shown.slice(0, cut)));
+      // Words just spoken appear one by one, like ink from a pen.
+      if (cut < shown.length) {
+        shown.slice(cut).split(/(\s+)/).forEach(part => {
+          if (!part) return;
+          if (/^\s+$/.test(part)) { line.appendChild(document.createTextNode(part)); return; }
+          const w = document.createElement("span");
+          w.className = "ink";
+          w.style.animationDelay = Math.min(inkIndex++ * 70, 2400) + "ms";
+          w.textContent = part;
+          line.appendChild(w);
+        });
+      }
       box.appendChild(line);
     });
     freshLine = null;
+    freshStart = null;
   }
 
   function renderReview() {
@@ -362,6 +429,7 @@
     });
   }
 
+  const reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   // Microphone level drawn as a ring of bars around the talk button.
   function drawLevel() {
     const canvas = $("level");
@@ -384,6 +452,20 @@
         ctx.beginPath();
         ctx.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
         ctx.lineTo(cx + Math.cos(a) * (r + len), cy + Math.sin(a) * (r + len));
+        ctx.stroke();
+      }
+    } else if (document.body.classList.contains("speaking") && !reduceMotion) {
+      // Swalekh is talking: a calm wave so everyone in the room can see whose turn it is.
+      const bars = 36, t = performance.now() / 260;
+      ctx.strokeStyle = "rgba(35, 64, 216, .55)";
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+      for (let i = 0; i < bars; i++) {
+        const a = (i / bars) * Math.PI * 2;
+        const len = 3 + 9 * (0.5 + 0.5 * Math.sin(t + i * 0.7)) * (0.6 + 0.4 * Math.sin(t * 1.7 + i * 1.3));
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * 44, cy + Math.sin(a) * 44);
+        ctx.lineTo(cx + Math.cos(a) * (44 + len), cy + Math.sin(a) * (44 + len));
         ctx.stroke();
       }
     }
@@ -451,7 +533,7 @@
       en("To move: next question, go to question four, or skip this one."),
       en("You can ask: where am I, how much time is left, which questions are left. At the end: review, then submit."),
       en("For maths and science, just say it: x squared plus two x equals five, or H two O. I write the symbols and read them back in words."),
-      en("To change the speed or the voice, say: settings."),
+      en("To change the speed or the voice, say: settings. For bigger, high-contrast text, say: make it bigger."),
       en("Anything you never want written, say it while holding C. To hear this again, say: help.")
     ]);
     return say([
@@ -462,7 +544,7 @@
       hi("आगे पीछे जाने के लिए: अगले प्रश्न पर चलो, चौथे प्रश्न पर चलो, या इसे बाद में करेंगे।"),
       hi("पूछ सकते हैं: मैं कहाँ हूँ, कितना समय बचा है, कौन से प्रश्न बाकी हैं। आखिर में: सब सुनाओ, फिर सबमिट।"),
       hi("गणित और विज्ञान बोलकर लिखिए: x स्क्वायर प्लस 2x बराबर 5, या H two O। मैं इन्हें चिह्नों में लिखूँगा और पढ़ते समय शब्दों में सुनाऊँगा।"),
-      hi("आवाज़ की गति या आवाज़ बदलनी हो तो बोलिए: सेटिंग्स।"),
+      hi("आवाज़ की गति या आवाज़ बदलनी हो तो बोलिए: सेटिंग्स। बड़े और गहरे अक्षरों के लिए बोलिए: बड़ा करो।"),
       hi("जिस बात को बिल्कुल नहीं लिखवाना, उसे C दबाकर बोलिए। यह मदद दोबारा सुनने के लिए: मदद।")
     ]);
   }
@@ -547,7 +629,23 @@
     if (mode === "off") return null;
     const words = chunk.replace(/\n+/g, " ").trim().split(/\s+/).filter(Boolean);
     if (mode === "full" || words.length <= 6) return [L("लिखा:", "Written:"), spoken(words.join(" "))];
-    return [L("लिखा, आखिर में:", "Written, ending with:"), spoken(words.slice(-5).join(" "))];
+    const parts = [L("लिखा, आखिर में:", "Written, ending with:"), spoken(words.slice(-5).join(" "))];
+    // Numbers and "not" change marks if misheard, and she can't scan the page, so they are confirmed out loud.
+    const risky = C.riskyWords(chunk);
+    if (risky.numbers.length || risky.negations.length) {
+      const nums = risky.numbers.join(pick(", ", " and "));
+      const hiBits = [], enBits = [];
+      if (risky.numbers.length) {
+        hiBits.push(`${risky.numbers.length > 1 ? "संख्याएँ" : "संख्या"} ${nums}`);
+        enBits.push(`${risky.numbers.length > 1 ? "the numbers" : "the number"} ${nums}`);
+      }
+      if (risky.negations.length) {
+        hiBits.push(`शब्द ${risky.negations.join(", ")}`);
+        enBits.push(`${risky.negations.length > 1 ? "the words" : "the word"} ${risky.negations.join(" and ")}`);
+      }
+      parts.push(L(`ध्यान दें, मैंने सुना: ${hiBits.join(", और ")}।`, `Check: I heard ${enBits.join(", and ")}.`));
+    }
+    return parts;
   }
 
   function announce(text, withTone) {
@@ -656,10 +754,19 @@
     return goTo(target);
   }
 
+  // Each thing she says ends with a full stop, as a scribe would write it, so it becomes its own line.
+  function endSentence(chunk) {
+    const t = (chunk || "").trim();
+    if (!t || /[.।?!:;,\]]$/.test(t) || t.split(/\s+/).length < 3) return t;
+    return t + (/[\u0900-\u097F]/.test(t) && !/[a-z]{3}/i.test(t) ? "।" : ".");
+  }
+
   function appendDictation(chunk, meta) {
+    chunk = endSentence(chunk);
     if (!inPractice()) state.skipped[state.current] = false;
     pushHistory();
     answer().text = joinText(answer().text, chunk);
+    freshStart = Math.max(0, answer().text.length - chunk.length);
     addLog(Object.assign({ type: "dictation", text: chunk }, meta));
     save();
     freshLine = lineCount();
@@ -760,6 +867,8 @@
       case "changeVoice": return changeVoice();
       case "readbackOn": return setReadback("full");
       case "readbackShort": return setReadback("short");
+      case "bigText": return setBigText(true);
+      case "normalText": return setBigText(false);
       case "readbackOff": return setReadback("off");
       case "readAnswer": return readAnswer(cmd.question);
       case "readQuestion": return readQuestionOnly();
@@ -885,7 +994,16 @@
     save();
     render();
     tone("done");
-    say(L(auto ? "समय समाप्त। आपका उत्तर अपने आप जमा कर दिया गया।" : "आपकी परीक्षा जमा हो गई। आपके उत्तर सुरक्षित हैं। शुभकामनाएँ।", auto ? "Time is up. Your answers have been handed in automatically." : "Your exam has been handed in. Your answers are safe. All the best."));
+    // Like a scribe handing over the sheet: what was answered, how much was written, how much time was left.
+    const answeredN = state.answers.filter(a => a.text.trim()).length;
+    const linesN = state.answers.reduce((sum, a) => sum + C.sentences(a.text).length, 0);
+    const spare = remainingMs();
+    const spareHi = spare > 30000 ? `, और ${spokenTime(spare)} बचे थे` : "";
+    const spareEn = spare > 30000 ? `, with ${spokenTime(spare)} to spare` : "";
+    const summaryHi = `आपने ${P.questions.length} में से ${answeredN} प्रश्नों के उत्तर दिए, कुल ${linesN} ${linesN === 1 ? "लाइन" : "लाइनें"}${spareHi}।`;
+    const summaryEn = `You answered ${answeredN} of ${P.questions.length} questions, ${linesN} ${linesN === 1 ? "line" : "lines"} in all${spareEn}.`;
+    say(L(auto ? `समय समाप्त। आपका उत्तर अपने आप जमा कर दिया गया। ${summaryHi} आपके उत्तर सुरक्षित हैं।` : `आपकी परीक्षा जमा हो गई। ${summaryHi} आपके उत्तर सुरक्षित हैं। शुभकामनाएँ।`,
+      auto ? `Time is up. Your answers have been handed in automatically. ${summaryEn} Your answers are safe.` : `Your exam has been handed in. ${summaryEn} Your answers are safe. All the best.`));
   }
 
   // ---------- setup flow ----------
@@ -1092,6 +1210,14 @@
 
     // A short, clear instruction said without "Swalekh" ("let's go to the next question") is understood,
     // not written into the answer. Only whole short sentences count, so answers are never mistaken for commands.
+    // Two instructions in one sentence: "go to question four and replace the second line".
+    const compound = !state.dictationPaused ? C.splitCompound(rest !== null && !commandMode ? text : (rest || text)) : null;
+    if (compound) {
+      pending = null;
+      await perform(compound[0].cmd, compound[0].text, meta);
+      return perform(compound[1].cmd, compound[1].text, meta);
+    }
+
     const bare = rest === null ? C.detectBareCommand(text) : null;
     if (bare) {
       pending = null;
@@ -1164,6 +1290,9 @@
     }
   }
 
+  $("curtainBtn").addEventListener("click", e => { e.currentTarget.blur(); toggleCurtain(true); });
+  $("curtainExit").addEventListener("click", () => toggleCurtain(false));
+
   if (/[?&]test=1/.test(location.search)) {
     window.__swalekhTest = {
       utter: (text, error, blob, peak) => { if (peak != null) peakLevel = peak; return handleUtterance(text, 0.9, blob || null, error || null); }
@@ -1197,6 +1326,9 @@
   }
 
   document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && document.body.classList.contains("curtain") && !openDialog()) { toggleCurtain(false); return; }
+    if (!isTyping(e) && !e.repeat && !listener.active && (e.key === "e" || e.key === "E") && !e.metaKey && !e.ctrlKey) { toggleCurtain(); return; }
+    if (!isTyping(e) && !e.repeat && (e.key === "=" || e.key === "+")) { setBigText(!state.settings.big); return; }
     if (e.key === "Escape") {
       if (openDialog()) { $(openDialog()).hidden = true; return; }
       if (!$("reviewDialog").hidden) { closeReview(); speaker.cancel(); return; }

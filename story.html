@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Meet Kavya · Who Swalekh is for</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #fffdf7; --page: #f4f1e8; --ink: #15181d; --ink-2: #353a44; --muted: #6b7180;
+      --rule: #d4def0; --margin: #d9534a; --accent: #2340d8; --accent-soft: #e6eafc;
+      --live: #e4572e; --ok: #1d7a46; --line: #e6e1d4;
+      --font: "Mukta", "Noto Sans Devanagari", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; font-family: var(--font); color: var(--ink); background: var(--page); line-height: 1.55; font-size: 18px; }
+    a { color: var(--accent); }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 clamp(1.2rem, 4vw, 3rem); }
+
+    header.top { display: flex; justify-content: space-between; align-items: center; padding: 1.2rem 0; }
+    .brand { display: flex; align-items: center; gap: .7rem; text-decoration: none; color: var(--ink); }
+    .logo { width: 44px; height: 44px; border-radius: 12px; background: var(--ink); color: var(--paper); display: grid; place-items: center; font-weight: 800; font-size: 1.3rem; }
+    .brand b { font-size: 1.25rem; }
+    .btn { display: inline-flex; align-items: center; gap: .5rem; padding: .75rem 1.3rem; border-radius: 999px; font-weight: 700; text-decoration: none; border: 2px solid var(--ink); color: var(--ink); background: transparent; }
+    .btn.primary { background: var(--ink); color: var(--paper); }
+
+    /* hero */
+    .hero { display: grid; grid-template-columns: 1.15fr .85fr; gap: 3rem; align-items: center; padding: 3rem 0 4rem; }
+    .kicker { color: var(--margin); font-weight: 700; margin: 0 0 .6rem; }
+    h1 { font-size: clamp(2.6rem, 6vw, 4.6rem); line-height: 1.02; margin: 0 0 1rem; letter-spacing: -.02em; }
+    .lead { font-size: 1.25rem; color: var(--ink-2); max-width: 36rem; margin: 0 0 1.4rem; }
+    .label { display: inline-block; font-size: .85rem; color: var(--muted); background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: .3rem .8rem; }
+    .card { background: var(--paper); border-radius: 22px; box-shadow: 0 18px 40px rgba(21, 24, 29, .07); border: 1px solid var(--line); }
+    .profile { padding: 2rem; position: relative; overflow: hidden; }
+    .profile::before { content: ""; position: absolute; left: 2.2rem; top: 0; bottom: 0; width: 2px; background: var(--margin); opacity: .5; }
+    .avatar { width: 84px; height: 84px; border-radius: 50%; background: linear-gradient(135deg, #f6c7a8, #e4572e); display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 2rem; margin: 0 0 1rem 1.6rem; position: relative; }
+    .avatar-img { display: block; width: 160px; height: 160px; margin: -.4rem 0 .8rem 1.2rem; filter: drop-shadow(0 8px 18px rgba(228,87,46,.18)); }
+    .avatar::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; border: 3px solid var(--live); opacity: 0; animation: ripple 2.4s ease-out infinite; }
+    @keyframes ripple { 0% { opacity: .6; transform: scale(1); } 100% { opacity: 0; transform: scale(1.5); } }
+    .facts { list-style: none; margin: 0; padding: 0 0 0 1.6rem; display: grid; gap: .55rem; }
+    .facts li { display: grid; grid-template-columns: 7.5rem 1fr; gap: .6rem; font-size: 1rem; }
+    .facts span { color: var(--muted); font-weight: 600; }
+
+    blockquote { margin: 0 0 4rem; padding: 2.4rem 2.6rem; font-size: clamp(1.4rem, 3vw, 2rem); line-height: 1.35; font-weight: 700; }
+    blockquote small { display: block; margin-top: 1rem; font-size: 1rem; font-weight: 500; color: var(--muted); }
+    blockquote .hi { display: block; font-size: .8em; color: var(--ink-2); margin-bottom: .6rem; }
+
+    h2 { font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.1; margin: 0 0 .6rem; letter-spacing: -.01em; }
+    .section { padding: 2rem 0 4rem; }
+    .sub { color: var(--muted); margin: 0 0 2rem; font-size: 1.1rem; }
+
+    /* journey map */
+    .journey { padding: 2rem 2rem 1.6rem; }
+    .journey-tabs { display: inline-flex; background: var(--page); border-radius: 999px; padding: 4px; margin-bottom: 1.6rem; }
+    .journey-tabs button { font: inherit; font-weight: 700; border: 0; background: transparent; padding: .55rem 1.2rem; border-radius: 999px; cursor: pointer; color: var(--muted); }
+    .journey-tabs button[aria-selected="true"] { background: var(--ink); color: var(--paper); }
+    .curve { width: 100%; height: 150px; display: block; }
+    .curve path.mood { fill: none; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 1400; stroke-dashoffset: 1400; transition: stroke-dashoffset 1.6s cubic-bezier(.2, .7, .2, 1), d .6s; }
+    .curve.drawn path.mood { stroke-dashoffset: 0; }
+    .curve .mid { stroke: var(--line); stroke-dasharray: 4 6; }
+    .curve circle { transition: cy .6s cubic-bezier(.2, .7, .2, 1); }
+    .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem; margin-top: .6rem; }
+    .step b { display: block; font-size: 1rem; margin-bottom: .25rem; }
+    .step p { margin: 0; font-size: .95rem; color: var(--ink-2); }
+    .step .when, .step .mood-label { display: block; }
+    .step .when { font-size: .8rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .mood-label { font-size: .85rem; font-weight: 700; }
+
+    /* pains and needs */
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; }
+    .pain { padding: 1.5rem; }
+    .pain .ic { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; font-size: 1.3rem; background: #fde4e1; margin-bottom: .8rem; }
+    .pain h3 { margin: 0 0 .3rem; font-size: 1.15rem; }
+    .pain p { margin: 0; color: var(--ink-2); font-size: 1rem; }
+    .map { width: 100%; border-collapse: collapse; }
+    .map th, .map td { text-align: left; padding: 1rem 1.2rem; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 1rem; }
+    .map th { font-size: .85rem; color: var(--muted); }
+    .map td:first-child { font-weight: 700; width: 32%; }
+    .map td:nth-child(2) { width: 40%; }
+    .say { color: var(--accent); font-weight: 700; }
+
+    .numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; }
+    .num { padding: 1.6rem; }
+    .num b { display: block; font-size: 2.8rem; line-height: 1; color: var(--accent); margin-bottom: .5rem; }
+    .num p { margin: 0; font-size: 1rem; color: var(--ink-2); }
+
+    .others { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
+    .other { padding: 1.6rem; display: grid; grid-template-columns: 64px 1fr; gap: 1rem; }
+    .other .avatar { width: 64px; height: 64px; font-size: 1.4rem; margin: 0; }
+    .other .avatar::after { display: none; }
+    .other h3 { margin: 0 0 .2rem; }
+    .other p { margin: .2rem 0 0; color: var(--ink-2); font-size: 1rem; }
+
+    .cta { text-align: center; padding: 3rem 2rem; margin: 2rem 0 3rem; background: var(--ink); color: var(--paper); }
+    .cta h2 { color: var(--paper); }
+    .cta p { color: #c9cdd6; }
+    .cta .btn { border-color: var(--paper); color: var(--paper); margin: .4rem; }
+    .cta .btn.primary { background: var(--paper); color: var(--ink); }
+    footer { padding: 0 0 3rem; color: var(--muted); font-size: .9rem; }
+    footer ol { padding-left: 1.2rem; }
+
+    .reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .7s cubic-bezier(.2, .7, .2, 1); }
+    .reveal.in { opacity: 1; transform: none; }
+
+    @media (max-width: 860px) {
+      .hero, .grid3, .numbers, .others { grid-template-columns: 1fr; }
+      .steps { grid-template-columns: 1fr 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      .reveal { opacity: 1; transform: none; }
+      .curve path.mood { stroke-dashoffset: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="index.html"><span class="logo">स्व</span><b>Swalekh</b></a>
+      <a class="btn primary" href="index.html">Try Swalekh →</a>
+    </header>
+
+    <section class="hero">
+      <div class="reveal">
+        <p class="kicker">Who Swalekh is for</p>
+        <h1>Meet Kavya.</h1>
+        <p class="lead">She knows her answers. What she can't control is what reaches the examiner, because in every board exam someone else holds the pen.</p>
+        <span class="label">Persona · a composite built from documented experiences of blind students in Indian exams (sources below)</span>
+      </div>
+      <div class="card profile reveal">
+        <img class="avatar-img" src="assets/kavya-today.png" alt="Illustration of Kavya in her school uniform" width="160" height="160">
+        <ul class="facts">
+          <li><span>Age</span>15, Class 10 boards this March</li>
+          <li><span>School</span>Government, Hindi-medium, Jaipur</li>
+          <li><span>Vision</span>Blind since birth</li>
+          <li><span>Studies with</span>Braille, audiobooks, a phone with TalkBack</li>
+          <li><span>Best subject</span>Science</li>
+          <li><span>Dream</span>To teach science in her own village school, so no blind child there waits for someone else’s pen</li>
+        </ul>
+      </div>
+    </section>
+
+    <blockquote class="card reveal">
+      <span class="hi" lang="hi">“मुझे उत्तर आता है। बस यह पता नहीं होता कि कॉपी में क्या लिखा गया।”</span>
+      “I know the answer. I just never know what got written in my copy.”
+      <small>Kavya, persona quote</small>
+    </blockquote>
+
+    <section class="section">
+      <h2 class="reveal">A board exam, two ways</h2>
+      <p class="sub reveal">Her journey today with a human scribe, and the same day with Swalekh.</p>
+      <div class="card journey reveal">
+        <div class="journey-tabs" role="tablist" aria-label="Choose a journey">
+          <button role="tab" aria-selected="true" data-j="today">Today, with a scribe</button>
+          <button role="tab" aria-selected="false" data-j="swalekh">With Swalekh</button>
+        </div>
+        <svg class="curve" viewBox="0 0 1000 150" preserveAspectRatio="none" aria-hidden="true">
+          <line class="mid" x1="0" y1="75" x2="1000" y2="75"></line>
+          <text x="0" y="14" font-size="13" fill="#6b7180" font-family="Mukta, sans-serif">feels better ↑</text>
+          <text x="0" y="146" font-size="13" fill="#6b7180" font-family="Mukta, sans-serif">feels worse ↓</text>
+          <path class="mood" id="moodPath" d=""></path>
+          <g id="moodDots"></g>
+        </svg>
+        <div class="steps" id="steps"></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 class="reveal">What hurts today</h2>
+      <p class="sub reveal">Each of these has been reported by blind students and their schools.</p>
+      <div class="grid3">
+        <div class="card pain reveal"><div class="ic">🔍</div><h3>Finding a scribe is her job</h3><p>Rules usually require someone younger, in a lower class, and a girl for a girl. Scribes back out or arrive late.</p></div>
+        <div class="card pain reveal"><div class="ic">✍️</div><h3>Someone else's speed and spelling</h3><p>A slow Class 7 scribe means unfinished answers. One student had to leave 30 marks unanswered.</p></div>
+        <div class="card pain reveal"><div class="ic">🙈</div><h3>She can't check her own copy</h3><p>One student explained every answer and later found her paper had been left blank.</p></div>
+        <div class="card pain reveal"><div class="ic">🗣️</div><h3>Language mismatch</h3><p>Available scribes may write in English when she answers in her own language.</p></div>
+        <div class="card pain reveal"><div class="ic">🧾</div><h3>No proof of what she said</h3><p>If the written answer differs from what she spoke, there is no record to settle it.</p></div>
+        <div class="card pain reveal"><div class="ic">🤝</div><h3>Dignity and independence</h3><p>She has to simplify her answers so a younger child can keep up, in the most important exam of her life.</p></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 class="reveal">What Kavya needs, and how Swalekh answers</h2>
+      <p class="sub reveal">Every feature started from one rule: she will never see the screen.</p>
+      <div class="card reveal">
+        <table class="map">
+          <thead><tr><th>Kavya needs to…</th><th>Swalekh</th><th>She just says</th></tr></thead>
+          <tbody>
+            <tr><td>Write in her own words and language</td><td>Writes exactly what she says, in Hindi, English or both</td><td class="say">“Prakash sanshleshan ek prakriya hai…”</td></tr>
+            <tr><td>Know what was written</td><td>Reads back the last words after every sentence, or the whole answer</td><td class="say">“Mera uttar sunao”</td></tr>
+            <tr><td>Fix a mistake she only heard</td><td>Edits by words, not line numbers she can't see</td><td class="say">“Oxygen ke baad wali line hatao”</td></tr>
+            <tr><td>Write science and maths</td><td>Turns spoken maths into symbols and reads them back in words</td><td class="say">“x squared plus two x equals five” → x² + 2x = 5</td></tr>
+            <tr><td>Manage her time</td><td>Keeps the 20-minutes-per-hour extra time, speaks warnings, and tells her what's left</td><td class="say">“Kitna time bacha hai?”</td></tr>
+            <tr><td>Move around like with a person</td><td>Understands natural speech, no fixed commands, and remembers skipped questions</td><td class="say">“Chauthe prashn par chalo” · “Isko baad mein karte hain”</td></tr>
+            <tr><td>Be believed</td><td>Every line is backed by her own recorded voice. If speech recognition fails, her words are saved as audio, so nothing is lost</td><td class="say">The invigilator clicks a line and hears her say it</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 class="reveal">Also designed for</h2>
+      <div class="others">
+        <div class="card other reveal"><div class="avatar" style="background:linear-gradient(135deg,#a9c4ff,#2340d8)">R</div><div><h3>Rakesh Sharma, invigilator</h3><p>Needs to trust the answer sheet without standing over the student.</p><p><b>Swalekh gives him</b> a live read-only view and her voice behind every line.</p></div></div>
+        <div class="card other reveal"><div class="avatar" style="background:linear-gradient(135deg,#a8e0bf,#1d7a46)">P</div><div><h3>Prachi Verma, special educator</h3><p>Prepares practice papers and wants students to practise alone.</p><p><b>Swalekh gives her</b> a one-minute guided practice and a paper she can set herself.</p></div></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 class="reveal">Why it matters</h2>
+      <div class="numbers">
+        <div class="card num reveal"><b>~8 lakh</b><p>children in India estimated to have low vision or blindness.¹</p></div>
+        <div class="card num reveal"><b>21.5 lakh</b><p>children with special needs enrolled in schools, pre-primary to Class 12.²</p></div>
+        <div class="card num reveal"><b>20 min / hr</b><p>extra time already granted to every candidate eligible for a scribe.³</p></div>
+      </div>
+    </section>
+
+    <section class="card cta reveal">
+      <h2>Hear it the way Kavya does.</h2>
+      <p>Close your eyes, hold Space, and answer a question out loud.</p>
+      <a class="btn primary" href="index.html">Start the exam as Kavya</a>
+      <a class="btn" href="invigilator.html">Open the invigilator view</a>
+    </section>
+
+    <footer>
+      <p><b>Sources.</b> Kavya is a persona: her details are illustrative, and her experiences are drawn from these reports.</p>
+      <ol>
+        <li>Senjam et al., “Improving assistive technology access to students with low vision and blindness in Delhi”, Indian Journal of Ophthalmology (PMC10155581).</li>
+        <li>UDISE+ 2024-25, Ministry of Education: 21,49,258 children with special needs enrolled.</li>
+        <li>Department of Empowerment of Persons with Disabilities, Office Memorandum, 10 Aug 2022: Guidelines for written examination for persons with specified disabilities.</li>
+        <li>IDR, “The challenge for blind students to find good scribes”; The News Minute, “Why exam season is a nightmare for students with visual impairments and scribes”; The Statesman, “Dearth of scribes: visually impaired students in TN face difficulties”.</li>
+      </ol>
+    </footer>
+  </div>
+
+  <script>
+    // Journey map: five moments, each with a mood from -1 (worst) to 1 (best).
+    const JOURNEYS = {
+      today: {
+        color: "#d9534a",
+        steps: [
+          { when: "2 weeks before", title: "Hunting for a scribe", text: "The rule says someone younger. Her mother asks around; a Class 8 girl agrees, then hesitates.", mood: -0.3, label: "Anxious" },
+          { when: "Exam morning", title: "Will she even come?", text: "The scribe arrives late and nervous. The clock has already started.", mood: -0.6, label: "Stressed" },
+          { when: "Writing", title: "Spelling out every word", text: "“Prakash sanshleshan, how do you spell it?” Kavya simplifies her answers so the scribe can keep up.", mood: -0.8, label: "Frustrated" },
+          { when: "Before submitting", title: "Can't check her copy", text: "She has no way to hear back what was actually written.", mood: -0.9, label: "Helpless" },
+          { when: "Results", title: "Lower than expected", text: "Marks don't match what she knows. There is no record of what she said.", mood: -0.7, label: "Disheartened" }
+        ]
+      },
+      swalekh: {
+        color: "#1d7a46",
+        steps: [
+          { when: "2 weeks before", title: "Practises alone", text: "A one-minute guided practice at school. No one to find, no favours to ask.", mood: 0.3, label: "Prepared" },
+          { when: "Exam morning", title: "Swalekh reads the paper", text: "Each question in Hindi, with marks and time left. She starts the moment she's ready.", mood: 0.5, label: "Calm" },
+          { when: "Writing", title: "Speaks in her own words", text: "Full answers, at her pace. “Oxygen ke baad wali line hatao” fixes a slip instantly.", mood: 0.8, label: "In control" },
+          { when: "Before submitting", title: "Hears everything back", text: "“Sab sunao” reads every answer. She knows exactly what's on the sheet.", mood: 0.9, label: "Confident" },
+          { when: "Results", title: "Marks that are hers", text: "Every line is backed by her own voice, so the invigilator can verify any doubt.", mood: 0.85, label: "Proud" }
+        ]
+      }
+    };
+
+    const path = document.getElementById("moodPath");
+    const dots = document.getElementById("moodDots");
+    const steps = document.getElementById("steps");
+    const svg = document.querySelector(".curve");
+
+    function pointsFor(j) {
+      return j.steps.map((s, i) => [100 + i * 200, 75 - s.mood * 60]);
+    }
+    function smooth(pts) {
+      let d = `M ${pts[0][0]} ${pts[0][1]}`;
+      for (let i = 1; i < pts.length; i++) {
+        const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+        const cx = (x0 + x1) / 2;
+        d += ` C ${cx} ${y0}, ${cx} ${y1}, ${x1} ${y1}`;
+      }
+      return d;
+    }
+    function show(key) {
+      const j = JOURNEYS[key];
+      const pts = pointsFor(j);
+      svg.classList.remove("drawn");
+      path.setAttribute("d", smooth(pts));
+      path.setAttribute("stroke", j.color);
+      dots.innerHTML = pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9" fill="${j.color}" stroke="#fffdf7" stroke-width="4"></circle>`).join("");
+      requestAnimationFrame(() => requestAnimationFrame(() => svg.classList.add("drawn")));
+      steps.innerHTML = j.steps.map(s => `
+        <div class="step">
+          <span class="when">${s.when}</span>
+          <span class="mood-label" style="color:${j.color}">${s.label}</span>
+          <b>${s.title}</b>
+          <p>${s.text}</p>
+        </div>`).join("");
+      document.querySelectorAll(".journey-tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.j === key)));
+    }
+    document.querySelectorAll(".journey-tabs button").forEach(b => b.addEventListener("click", () => show(b.dataset.j)));
+    show("today");
+
+    // Sections fade in as they scroll into view.
+    const io = new IntersectionObserver(entries => entries.forEach(e => {
+      if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+    }), { threshold: .12 });
+    document.querySelectorAll(".reveal").forEach(el => io.observe(el));
+  </script>
+</body>
+</html>
