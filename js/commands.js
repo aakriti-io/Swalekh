@@ -130,6 +130,8 @@
   function parseCommand(raw) {
     const t = canonicalize(raw);
     if (!t) return { type: "empty" };
+    const lr = langRequest(raw);
+    if (lr) return lr;
 
     if (has(t, /(settings|setting|सेटिंग|awaaz ki setting|voice setting|आवाज़ की सेटिंग|आवाज की सेटिंग|awaaz ke options)/)) return { type: "settings" };
 
@@ -432,7 +434,24 @@
 
   // Short words a misheard wake word or a polite start turns into; only these may be dropped before a command.
   const FILLER = /^(ek|ik|hey|hi|ok|okay|swa|sva|so|haan|ha|ji|jee|acha|achha|accha|are|arre|please|toh|ab|now|um|uh|एक|हे|जी|अरे|स्व|ओके|अच्छा|तो|अब|हाँ|हां)$/;
+  // "Explain in English", "read it in Hindi", "इंग्लिश में बताओ": read the question again in that language.
+  function langRequest(text) {
+    const t = normalize(text);
+    const words = t.split(" ").filter(Boolean);
+    if (!words.length || words.length > 7) return null;
+    const en = /(^|\s)(english|इंग्लिश|अंग्रेजी|अंग्रेज़ी|angrezi|angreji)(\s|$)/.test(t);
+    const hi = /(^|\s)(hindi|हिंदी|हिन्दी)(\s|$)/.test(t);
+    if (en === hi) return null;
+    if (!/(^|\s)(in|mein|me|main|में|मे|इन|explain|read|say|repeat|bolo|batao|padho|sunao|एक्सप्लेन|रीड|बोलो|बताओ|पढ़ो|सुनाओ|samjhao|समझाओ)(\s|$)/.test(t)) return null;
+    // Every word must belong to the request, so an answer that mentions "English" is never mistaken for it.
+    const OK = /^(in|mein|me|main|में|मे|इन|explain|read|say|repeat|speak|bolo|batao|padho|sunao|samjhao|एक्सप्लेन|रीड|बोलो|बताओ|पढ़ो|सुनाओ|समझाओ|बोलिए|बताइए|पढ़िए|सुनाइए|समझाइए|the|question|it|this|that|please|again|can|you|prashn|प्रश्न|सवाल|sawal|क्वेश्चन|ye|yeh|यह|ये|ise|isko|इसे|इसको|dobara|दोबारा|phir|फिर|se|से|plz|प्लीज|प्लीज़|karo|करो|kijiye|कीजिए|english|इंग्लिश|अंग्रेजी|अंग्रेज़ी|angrezi|angreji|hindi|हिंदी|हिन्दी)$/;
+    if (!words.every(w => OK.test(w))) return null;
+    return { type: "readIn", lang: en ? "en" : "hi" };
+  }
+
   function detectBareCommand(text) {
+    const lr = langRequest(text);
+    if (lr) return lr;
     const direct = detectBareOnce(text);
     if (direct) return direct;
     // The wake word is sometimes heard as a short word ("Ek", "Hey", "Swa"): try again without it.
@@ -525,12 +544,12 @@
   }
 
   function isYes(text) {
-    if (/(^|\s)(not|no|nope|nahi|nahin|नहीं|wrong|galat|गलत)(\s|$)/i.test(normalize(text))) return false; // "that's not right"
-    return /(^|\s)(haan|han|ha|haa|हाँ|हां|हा|yes|yeah|sahi|सही|ठीक|theek|bilkul|बिल्कुल|ok|okay|sure|yep|yup|correct|right|that is right|go ahead)(\s|$)/i.test(normalize(text));
+    if (/(^|\s)(not|no|nope|nahi|nahin|नहीं|नही|नो|नोप|wrong|galat|गलत|रॉन्ग)(\s|$)/i.test(normalize(text))) return false; // "that's not right"
+    return /(^|\s)(haan|han|ha|haa|हाँ|हां|हा|हाँजी|हांजी|yes|yeah|sahi|सही|ठीक|theek|bilkul|बिल्कुल|ok|okay|sure|yep|yup|correct|right|that is right|go ahead|यस|येस|यप|ओके|ओकै|करेक्ट|श्योर|राइट)(\s|$)/i.test(normalize(text));
   }
 
   function isNo(text) {
-    return /(^|\s)(nahi|nahin|nai|नहीं|नही|no|nope|wrong|not|galat|गलत|ग़लत)(\s|$)/i.test(normalize(text));
+    return /(^|\s)(nahi|nahin|nai|नहीं|नही|no|nope|wrong|not|galat|गलत|ग़लत|नो|नोप|ना|रॉन्ग)(\s|$)/i.test(normalize(text));
   }
 
   function isSubmitConfirm(text) {
@@ -612,7 +631,7 @@
   const SUB = { 0: "₀", 1: "₁", 2: "₂", 3: "₃", 4: "₄", 5: "₅", 6: "₆", 7: "₇", 8: "₈", 9: "₉" };
   const sup = n => String(n).split("").map(c => SUP[c] || c).join("");
   const sub = n => String(n).split("").map(c => SUB[c] || c).join("");
-  const MATH_WORD = /\b(plus|minus|times|multiplied|divided|equals?|squared?|cubed?|power|root)\b|प्लस|माइनस|बराबर|इक्वल|स्क्वायर/i;
+  const MATH_WORD = /\b(plus|minus|times|multiplied|divided|equals?|squared?|cubed?|power|root)\b|प्लस|माइनस|बराबर|इक्वल|स्क्वायर|(?:^|\s)[+=](?=\s)/i;
   const ELEMENTS = new Set("H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Fe Cu Zn Ag Au Hg Pb I Br Mn Cr Ni Sn Ba Co".split(" "));
   // Common Class 10 formulas, so "h2o", "H 2 O" and "H two O" all become H₂O.
   const FORMULAS = ["C6H12O6", "C2H5OH", "H2SO4", "NaHCO3", "CaCO3", "CuSO4", "ZnSO4", "Fe2O3", "Al2O3", "HNO3", "NaOH", "KOH",
@@ -625,9 +644,35 @@
     return [new RegExp("(^|[\\s(,])" + pattern + "(?=$|[\\s.,;:)?!।])", "gi"), f.replace(/\d+/g, sub)];
   });
 
+  // In Hindi + English mode, English maths words arrive in Hindi script ("एक्स स्क्वायर + 2 एक इस इक्वल टू 5").
+  const DEV_MATH = /(स्क्वायर|स्क्वेयर|क्यूब|इक्वल|प्लस|माइनस|डिवाइडेड|मल्टीप्लाइड|एक्स|सीओ|सी ओ|एच|गिव|[+=])/;
+  const DEV_WORDS = [
+    // Formulas from the photosynthesis and respiration equations, as Chrome writes them in Hindi script.
+    [/सी\s?(?:6|सिक्स)\s?एच\s?(?:12|ट्वेल्व|ट्वेल्व़)\s?ओ\s?(?:6|सिक्स)/g, "C6H12O6"],
+    [/सी\s?ओ\s?(?:2|टू)/g, "CO2"], [/एच\s?(?:2|टू)\s?ओ/g, "H2O"], [/(^|\s)ओ\s?(?:2|टू)(?=[\s।.]|$)/g, "$1O2"],
+    [/गिव्स|गिव्ज़|गिव्ज/g, "gives"], [/यील्ड्स/g, "yields"], [/ग्लूकोज़|ग्लूकोज/g, "glucose"],
+    [/(?:इज़|इज|इस|ईज़|ईज)\s+इक्वल\s+टू/g, "is equal to"], [/इक्वल्स|इक्वल\s+टू|इक्वल/g, "equals"],
+    [/(?:स्क्वायर|स्क्वेयर)\s+रूट(?:\s+ऑफ)?/g, "square root of"], [/अंडर\s+रूट/g, "square root of"],
+    [/स्क्वायर्ड|स्क्वेयर्ड/g, "squared"], [/स्क्वायर|स्क्वेयर/g, "square"], [/क्यूब्ड/g, "cubed"], [/क्यूब/g, "cube"],
+    [/प्लस/g, "plus"], [/माइनस/g, "minus"], [/डिवाइडेड\s+बाय/g, "divided by"], [/मल्टीप्लाइड\s+बाय/g, "multiplied by"], [/टाइम्स/g, "times"],
+    [/एक्स/g, "x"], [/वाई/g, "y"], [/ज़ेड|जेड/g, "z"],
+    [/(^|\s)(?:ज़ीरो|जीरो)(?=\s|$)/g, "$10"], [/(^|\s)वन(?=\s|$)/g, "$11"], [/(^|\s)टू(?=\s|$)/g, "$12"], [/(^|\s)थ्री(?=\s|$)/g, "$13"],
+    [/(^|\s)(?:फोर|फ़ोर)(?=\s|$)/g, "$14"], [/(^|\s)(?:फाइव|फ़ाइव)(?=\s|$)/g, "$15"], [/(^|\s)सिक्स(?=\s|$)/g, "$16"], [/(^|\s)सेवन(?=\s|$)/g, "$17"],
+    [/(^|\s)नाइन(?=\s|$)/g, "$19"], [/(^|\s)टेन(?=\s|$)/g, "$110"],
+    [/(\d)\s*एक(?=[\s।.²+=]|$)/g, "$1x"], [/(^|\s)एक(?=\s+(?:square|squared|cube|cubed|plus|minus|equals|is equal)\b)/g, "$1x"]
+  ];
+  function devanagariMaths(t) {
+    if (!/[ऀ-ॿ]/.test(t) || !DEV_MATH.test(t)) return t;
+    const probe = t.replace(/[+=]/g, "");
+    if (!/(स्क्वायर|स्क्वेयर|क्यूब|इक्वल|प्लस|माइनस|डिवाइडेड|मल्टीप्लाइड|एक्स|सीओ|सी ओ|एच\s?(?:2|टू))/.test(probe) && !/\d\s*[+=]/.test(t)) return t;
+    for (const [re, en] of DEV_WORDS) t = t.replace(re, en);
+    return t;
+  }
+
   function applyMaths(text) {
     let t = text || "";
     if (!t) return t;
+    t = devanagariMaths(t);
     // Chemical formulas.
     for (const [re, formula] of FORMULA_RES) t = t.replace(re, (m, pre) => pre + formula);
     // Other formulas the recogniser already wrote in proper case ("Al2O3", "K2Cr2O7").
@@ -744,7 +789,7 @@
   }
 
   window.SwalekhCommands = {
-    stripWake, stripWeakWake, canonicalize, parseCommand, applyMaths, speakMaths, splitCompound, riskyWords, detectBareCommand, splitAtWake, looksLikeCommand, deleteAfter, deleteBefore, deletePhrase, replacePhrase, endingAround, isYes, isNo, isSubmitConfirm, parseLanguageChoice, parseNameRoll,
+    stripWake, stripWeakWake, canonicalize, parseCommand, applyMaths, langRequest, devanagariMaths, speakMaths, splitCompound, riskyWords, detectBareCommand, splitAtWake, looksLikeCommand, deleteAfter, deleteBefore, deletePhrase, replacePhrase, endingAround, isYes, isNo, isSubmitConfirm, parseLanguageChoice, parseNameRoll,
     parseRoll, parseName, applyPunctuation, tokenize, sentences, replaceSentence, deleteLastSentence, findNumber, normalize
   };
 })();

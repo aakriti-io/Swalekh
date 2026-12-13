@@ -22,7 +22,7 @@
   // The practice round teaches the four things every student needs: write, hear, undo, orient.
   const PRACTICE_QUESTION = { id: "अभ्यास", marks: 0, lang: "hi-IN", text: "अभ्यास: कोई भी एक वाक्य बोलिए।", textHi: "अभ्यास: कोई भी एक वाक्य बोलिए।", textEn: "Practice: say any one sentence." };
   const PRACTICE_EXPECT = ["dictation", "readAnswer", "undo", "status"];
-  const PRACTICE_OK = ["readAnswer", "readQuestion", "undo", "deleteLast", "changeLine", "status", "help",
+  const PRACTICE_OK = ["readAnswer", "readQuestion", "readIn", "undo", "deleteLast", "changeLine", "status", "help",
     "deleteAfter", "deleteBefore", "deletePhrase", "replacePhrase", "clearAnswer", "readbackShort", "bigText", "normalText",
     "repeat", "slower", "faster", "changeVoice", "readbackOn", "readbackOff", "time", "skipPractice", "empty"];
   const PRACTICE_SAY_HI = [
@@ -484,6 +484,14 @@
     return say(parts);
   }
 
+  // "Explain in English" / "Hindi mein padho": the question again in the other language of the paper.
+  function readQuestionIn(lang) {
+    const q = question();
+    const txt = lang === "en" ? (q.textEn || q.text) : (q.textHi || q.text);
+    const pre = lang === "en" ? { text: `Question ${q.id}, in English.`, lang: "en-IN" } : { text: `प्रश्न ${q.id}, हिंदी में।`, lang: "hi-IN" };
+    return say([pre, { text: txt, lang: guessLang(txt) }]);
+  }
+
   function readQuestionOnly() {
     const q = question();
     if (inPractice()) return say([L("यह अभ्यास का प्रश्न है:", "This is the practice question:"), qPart(q)]);
@@ -872,6 +880,7 @@
       case "readbackOff": return setReadback("off");
       case "readAnswer": return readAnswer(cmd.question);
       case "readQuestion": return readQuestionOnly();
+      case "readIn": return readQuestionIn(cmd.lang);
       case "review": return reviewAll();
       case "next": return goTo(state.current + 1);
       case "previous": return goTo(state.current - 1);

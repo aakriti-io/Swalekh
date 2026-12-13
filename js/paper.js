@@ -13,8 +13,8 @@ window.SWALEKH_PAPER = {
       textEn: "Write two conditions necessary for photosynthesis.", textHi: "प्रकाश संश्लेषण के लिए दो आवश्यक शर्तें लिखिए।" },
     { id: 3, marks: 3, lang: "hi-IN", text: "श्वसन और प्रकाश संश्लेषण में अंतर लिखिए।",
       textEn: "Write the differences between respiration and photosynthesis.", textHi: "श्वसन और प्रकाश संश्लेषण में अंतर लिखिए।" },
-    { id: 4, marks: 2, lang: "en-IN", text: "Why do leaves look green?",
-      textEn: "Why do leaves look green?", textHi: "पत्तियाँ हरी क्यों दिखती हैं?" }
+    { id: 4, marks: 2, lang: "en-IN", text: "Write the balanced chemical equation for photosynthesis.",
+      textEn: "Write the balanced chemical equation for photosynthesis.", textHi: "प्रकाश संश्लेषण का संतुलित रासायनिक समीकरण लिखिए।" }
   ]
 };
 
